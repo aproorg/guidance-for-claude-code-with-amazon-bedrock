@@ -82,6 +82,20 @@ class TestGatewayFormatGeneration:
         assert json.loads(payload["coworkEgressAllowedHosts"]) == ["*"]
         assert payload["disableEssentialTelemetry"] == "true"
 
+    def test_mobileconfig_uses_raw_quotes_not_entities(self, tmp_path):
+        """<string> JSON values use raw " (not &quot;), matching hand-authored plists.
+
+        Quotes need no escaping in XML element text; & < > still must be escaped.
+        """
+        c = build_raw_mdm_config({"coworkEgressAllowedHosts": ["*"], "banner": {"text": "A & B <x>"}})
+        raw = generate_mobileconfig(tmp_path, c).read_text(encoding="utf-8")
+        assert "&quot;" not in raw
+        assert '<string>["*"]</string>' in raw
+        # critical XML chars still escaped, and it round-trips
+        assert "&amp;" in raw and "&lt;" in raw
+        payload = plistlib.loads(generate_mobileconfig(tmp_path, c).read_bytes())["PayloadContent"][0]
+        assert json.loads(payload["banner"])["text"] == "A & B <x>"
+
     def test_reg_file_carries_gateway_keys(self, tmp_path):
         c = build_raw_mdm_config(_mdm_keys())
         text = generate_reg_file(tmp_path, c).read_text(encoding="utf-8")
