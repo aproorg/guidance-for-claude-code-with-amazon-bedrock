@@ -182,23 +182,16 @@ class Profile:
     # Claude Desktop inference provider for CoWork 3P MDM generation.
     # "bedrock" (default) — direct Amazon Bedrock with STS credentials.
     # "gateway" — a custom OpenAI/Anthropic-compatible gateway (e.g. LiteLLM)
-    # fronted by an OIDC IdP. Gateway mode uses the gateway_* fields below and
-    # emits inferenceProvider=gateway MDM keys instead of the Bedrock key set.
+    # fronted by an OIDC IdP. In gateway mode the MDM output is built verbatim
+    # from cowork_mdm_keys (below) instead of the Bedrock key set.
     cowork_inference_provider: str = "bedrock"
-    # Gateway mode config (used when cowork_inference_provider == "gateway").
-    # All optional with defaults so existing (bedrock) profiles load unchanged.
-    gateway_base_url: str = ""  # inferenceGatewayBaseUrl (e.g. https://litellm.example.com/)
-    gateway_credential_kind: str = "interactive"  # inferenceCredentialKind
-    gateway_oidc_issuer: str = ""  # inferenceGatewayOidc.issuer
-    gateway_oidc_client_id: str = ""  # inferenceGatewayOidc.clientId
-    gateway_oidc_scopes: str = "openid profile email"  # inferenceGatewayOidc.scopes
-    gateway_oidc_redirect_port: int | None = None  # inferenceGatewayOidc.redirectPort (omitted when None)
-    gateway_oidc_bearer_token_type: str = "id_token"  # inferenceGatewayOidc.bearerTokenType
-    gateway_custom_headers: dict[str, str] = field(default_factory=dict)  # inferenceCustomHeaders (JSON-encoded)
-    gateway_models: list[dict] = field(default_factory=list)  # inferenceModels (rich: name/labelOverride/supports1m)
-    gateway_managed_mcp_servers: list[dict] = field(default_factory=list)  # managedMcpServers (merged with websearch)
-    gateway_banner: dict = field(default_factory=dict)  # banner {enabled,text,backgroundColor,textColor}
-    gateway_disable_deployment_mode_chooser: bool = False  # disableDeploymentModeChooser
+    # Raw Claude Desktop 3P MDM keys for gateway mode, 1:1 with the .mobileconfig
+    # payload (e.g. "inferenceGatewayBaseUrl", "inferenceGatewayOidc",
+    # "inferenceModels", "managedMcpServers", "banner", "coworkEgressAllowedHosts").
+    # Values are native types (str/bool/int/list/dict); the generators stringify
+    # them per the MDM store convention. This IS the gateway config — no per-key
+    # modeling, so any 3P key the schema supports can be set without a code change.
+    cowork_mdm_keys: dict = field(default_factory=dict)
 
     # Legacy field support
     @property
@@ -315,6 +308,63 @@ class Profile:
                 regions = data["allowed_bedrock_regions"]
                 if any(r.startswith("us-") for r in regions):
                     data["cross_region_profile"] = "us"
+
+        # Migrate legacy typed gateway_* fields (+ cowork_3p_extra_keys) into the
+        # unified cowork_mdm_keys dict. Older gateway profiles modeled each MDM key
+        # as its own field; that split is gone. Fold them in ONLY when the new dict
+        # is empty, so a re-save is idempotent. The mapping reproduces the previous
+        # builder output exactly, so a migrated profile generates identical configs.
+        _has_legacy_gateway = any(
+            k in data
+            for k in (
+                "gateway_base_url",
+                "gateway_oidc_issuer",
+                "gateway_models",
+                "gateway_managed_mcp_servers",
+                "gateway_banner",
+                "gateway_custom_headers",
+            )
+        )
+        if _has_legacy_gateway and not data.get("cowork_mdm_keys"):
+            mdm: dict[str, Any] = {}
+            if data.get("gateway_base_url"):
+                mdm["inferenceGatewayBaseUrl"] = data["gateway_base_url"]
+            if data.get("gateway_credential_kind"):
+                mdm["inferenceCredentialKind"] = data["gateway_credential_kind"]
+            issuer, client = data.get("gateway_oidc_issuer"), data.get("gateway_oidc_client_id")
+            if issuer and client:
+                oidc: dict[str, Any] = {
+                    "issuer": issuer,
+                    "clientId": client,
+                    "scopes": data.get("gateway_oidc_scopes", "openid profile email"),
+                }
+                if data.get("gateway_oidc_redirect_port") is not None:
+                    oidc["redirectPort"] = data["gateway_oidc_redirect_port"]
+                oidc["bearerTokenType"] = data.get("gateway_oidc_bearer_token_type", "id_token")
+                mdm["inferenceGatewayOidc"] = oidc
+            if data.get("gateway_custom_headers"):
+                mdm["inferenceCustomHeaders"] = data["gateway_custom_headers"]
+            if data.get("gateway_models"):
+                mdm["inferenceModels"] = data["gateway_models"]
+            if data.get("gateway_managed_mcp_servers"):
+                mdm["managedMcpServers"] = data["gateway_managed_mcp_servers"]
+            if data.get("gateway_banner"):
+                mdm["banner"] = data["gateway_banner"]
+            mdm["disableDeploymentModeChooser"] = bool(data.get("gateway_disable_deployment_mode_chooser", False))
+            # Legacy extra_keys were also gateway MDM keys, but stored as JSON
+            # *strings* for complex values. cowork_mdm_keys holds NATIVE types
+            # (the generator stringifies), so decode any JSON-string value back to
+            # native to avoid double-encoding.
+            import json as _json
+
+            for k, v in (data.get("cowork_3p_extra_keys") or {}).items():
+                if isinstance(v, str) and v[:1] in "[{":
+                    try:
+                        v = _json.loads(v)
+                    except ValueError:
+                        pass
+                mdm.setdefault(k, v)
+            data["cowork_mdm_keys"] = mdm
 
         # Filter out any keys not in the Profile dataclass to prevent TypeError
         import dataclasses

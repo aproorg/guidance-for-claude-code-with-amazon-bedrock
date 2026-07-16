@@ -136,107 +136,30 @@ def _credential_process_path(profile_name: str) -> dict[str, str]:
     }
 
 
-def _build_gateway_oidc(
-    issuer: str,
-    client_id: str,
-    scopes: str = "openid profile email",
-    redirect_port: int | None = None,
-    bearer_token_type: str = "id_token",
-) -> str:
-    """Build the inferenceGatewayOidc value as a JSON-encoded string.
+def build_raw_mdm_config(mdm_keys: dict) -> dict:
+    """Build the CoWork 3P MDM config for a custom gateway from raw MDM keys.
 
-    Claude Desktop reads inferenceGatewayOidc as a stringified JSON object
-    (like every other complex MDM value). redirectPort is omitted when None so
-    the client falls back to its default ephemeral port. Key order matches the
-    hand-crafted reference profile for readability, but Claude parses by key.
-    """
-    oidc: dict[str, str | int] = {"issuer": issuer, "clientId": client_id, "scopes": scopes}
-    if redirect_port is not None:
-        oidc["redirectPort"] = redirect_port
-    oidc["bearerTokenType"] = bearer_token_type
-    return json.dumps(oidc)
+    A gateway profile is simply a set of Claude Desktop 3P MDM keys 1:1 with the
+    .mobileconfig payload (``inferenceGatewayBaseUrl``, ``inferenceGatewayOidc``,
+    ``inferenceModels``, ``managedMcpServers``, ``banner``,
+    ``coworkEgressAllowedHosts``, …). There is no per-key modeling: whatever the
+    admin puts in the dict is what ships. Values are native types (str/bool/int/
+    list/dict) — the format generators (generate_mobileconfig / generate_reg_file
+    / …) stringify and JSON-encode them per the MDM store convention, so nested
+    OIDC/model/banner objects serialize correctly with no work here.
 
-
-def build_gateway_inference_models(models: list[dict]) -> str:
-    """Build the inferenceModels value for gateway mode as a JSON string.
-
-    Unlike build_inference_models (which handles tier aliases / Bedrock CRIS IDs),
-    gateway models are passed through verbatim: each entry is an object like
-    {"name": "claude-opus-4-8", "labelOverride": "Claude Opus 4.8", "supports1m": true}.
-    The gateway itself resolves the model name, so no tier inference is applied.
-    Returns "[]" for an empty list (valid — Claude shows no models until configured).
-    """
-    return json.dumps(models)
-
-
-def build_gateway_mdm_config(gateway_config: dict, extra_keys: dict[str, str] | None = None) -> dict:
-    """Build the CoWork 3P MDM configuration for a custom gateway provider.
-
-    Emits inferenceProvider=gateway plus the gateway key set, mirroring the
-    hand-crafted reference .mobileconfig. Only non-empty values are emitted so
-    the generated profile stays minimal (Claude Desktop treats absent keys as
-    defaults). ``extra_keys`` (e.g. telemetry toggles) are merged last, so an
-    admin can still override or add any raw MDM key.
+    ``inferenceProvider`` defaults to ``"gateway"`` but the dict may override it
+    (e.g. a raw ``anthropic``/``vertex`` gateway profile). The chain that follows
+    in cowork.py (add_monitoring_config / add_websearch_mcp_config) may still merge
+    additional keys into the returned dict.
 
     Args:
-        gateway_config: Discrete gateway settings. Recognized keys:
-            base_url, credential_kind, oidc_issuer, oidc_client_id, oidc_scopes,
-            oidc_redirect_port, oidc_bearer_token_type, custom_headers (dict),
-            models (list[dict]), managed_mcp_servers (list[dict]), banner (dict),
-            disable_deployment_mode_chooser (bool).
-        extra_keys: Optional raw MDM key/value pairs merged after the gateway keys.
+        mdm_keys: Raw MDM key→value pairs (native types).
 
     Returns:
-        Dictionary of MDM configuration key-value pairs (provider=gateway).
+        Dictionary of MDM configuration key-value pairs.
     """
-    config: dict = {"inferenceProvider": "gateway"}
-
-    base_url = gateway_config.get("base_url", "")
-    if base_url:
-        config["inferenceGatewayBaseUrl"] = base_url
-
-    credential_kind = gateway_config.get("credential_kind", "interactive")
-    if credential_kind:
-        config["inferenceCredentialKind"] = credential_kind
-
-    issuer = gateway_config.get("oidc_issuer", "")
-    client_id = gateway_config.get("oidc_client_id", "")
-    if issuer and client_id:
-        config["inferenceGatewayOidc"] = _build_gateway_oidc(
-            issuer=issuer,
-            client_id=client_id,
-            scopes=gateway_config.get("oidc_scopes", "openid profile email"),
-            redirect_port=gateway_config.get("oidc_redirect_port"),
-            bearer_token_type=gateway_config.get("oidc_bearer_token_type", "id_token"),
-        )
-
-    custom_headers = gateway_config.get("custom_headers") or {}
-    if custom_headers:
-        config["inferenceCustomHeaders"] = json.dumps(custom_headers)
-
-    models = gateway_config.get("models") or []
-    if models:
-        config["inferenceModels"] = build_gateway_inference_models(models)
-
-    # managedMcpServers is JSON-encoded here so add_websearch_mcp_config can merge
-    # a websearch entry into the same key (it parses str or list). Only set when
-    # non-empty; a later websearch injection will create it if absent.
-    mcp_servers = gateway_config.get("managed_mcp_servers") or []
-    if mcp_servers:
-        config["managedMcpServers"] = json.dumps(mcp_servers)
-
-    banner = gateway_config.get("banner") or {}
-    if banner:
-        config["banner"] = json.dumps(banner)
-
-    # Always emit (true or false) — the deployment-mode chooser is a deliberate
-    # admin choice; a hand-crafted profile writes it explicitly, so match that.
-    config["disableDeploymentModeChooser"] = bool(gateway_config.get("disable_deployment_mode_chooser", False))
-
-    if extra_keys:
-        config.update(extra_keys)
-
-    return config
+    return {"inferenceProvider": "gateway", **(mdm_keys or {})}
 
 
 def build_mdm_config(

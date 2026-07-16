@@ -75,53 +75,57 @@ CoWork 3P configs are also auto-generated alongside distribution packages during
 #### Gateway provider (custom OIDC-fronted gateway)
 
 Besides Amazon Bedrock, `ccwb cowork generate` can produce configs for a custom
-inference gateway (e.g. LiteLLM) fronted by an OIDC IdP. Select it during
-`ccwb init` under **Claude Desktop inference provider → Custom gateway**, or set
+inference gateway (e.g. LiteLLM). Select it during `ccwb init` under **Claude
+Desktop inference provider → Custom gateway**, or set
 `cowork_inference_provider: "gateway"` in your profile JSON. The generator then
 emits `inferenceProvider=gateway` for **both** platforms — macOS `.mobileconfig`
-and Windows `.reg`/`.ps1`/ADMX — from the single `gateway.*` profile section:
+and Windows `.reg`/`.ps1`/ADMX.
+
+The gateway config is a single **`cowork_mdm_keys`** object: raw Claude Desktop
+3P MDM keys, **1:1 with the `.mobileconfig` payload**, using **native JSON types**
+(the generators stringify/JSON-encode them per the MDM store convention). There
+is no per-key modeling and no separate "extra keys" section — any 3P key the
+Claude Desktop schema supports can be set without a code change.
 
 ```json
 {
   "cowork_3p": { "inference_provider": "gateway" },
-  "gateway": {
-    "base_url": "https://litellm.example.com/",
-    "oidc_issuer": "https://cognito-idp.eu-central-1.amazonaws.com/eu-central-1_XXXX",
-    "oidc_client_id": "your-app-client-id",
-    "oidc_scopes": "openid profile email",
-    "oidc_redirect_port": 53280,
-    "oidc_bearer_token_type": "id_token",
-    "custom_headers": { "X-Github-Repo": "claude-3p" },
-    "models": [
+  "cowork_mdm_keys": {
+    "inferenceGatewayBaseUrl": "https://litellm.example.com/",
+    "inferenceCredentialKind": "interactive",
+    "inferenceGatewayOidc": {
+      "issuer": "https://cognito-idp.eu-central-1.amazonaws.com/eu-central-1_XXXX",
+      "clientId": "your-app-client-id",
+      "scopes": "openid profile email",
+      "redirectPort": 53280,
+      "bearerTokenType": "id_token"
+    },
+    "inferenceCustomHeaders": { "X-Github-Repo": "claude-3p" },
+    "inferenceModels": [
       { "name": "claude-opus-4-8", "labelOverride": "Claude Opus 4.8", "supports1m": true }
     ],
-    "managed_mcp_servers": [
+    "managedMcpServers": [
       { "name": "Github", "transport": "http", "url": "https://gw.example.com/mcp" }
     ],
-    "banner": { "enabled": true, "text": "Claude", "backgroundColor": "#000000", "textColor": "#FFFFFF" }
+    "banner": { "enabled": true, "text": "Claude", "backgroundColor": "#914bf1", "textColor": "#FFFFFF" },
+    "coworkEgressAllowedHosts": ["*"],
+    "disableEssentialTelemetry": true
   }
 }
 ```
 
-The wizard prompts for the URL, OIDC block, and banner. Structured lists —
-`models`, `custom_headers`, `managed_mcp_servers` — are edited directly in the
-profile JSON (too fiddly for prompts) and are preserved across `ccwb init`
-re-runs. Gateway MDM keys:
-
-| Key | Source (`gateway.*`) | Notes |
-|-----|----------------------|-------|
-| `inferenceProvider` | (fixed `gateway`) | Activates gateway mode |
-| `inferenceGatewayBaseUrl` | `base_url` | Gateway root URL |
-| `inferenceGatewayOidc` | `oidc_*` fields | JSON: `{issuer, clientId, scopes, redirectPort?, bearerTokenType}` (`redirectPort` omitted when unset) |
-| `inferenceCredentialKind` | `credential_kind` | Default `interactive` |
-| `inferenceCustomHeaders` | `custom_headers` | JSON object of extra request headers |
-| `inferenceModels` | `models` | Rich entries with `labelOverride` / `supports1m` passed through verbatim |
-| `managedMcpServers` | `managed_mcp_servers` | Merged with any `ccwb`-injected web-search server |
-| `banner` | `banner` | Org banner `{enabled,text,backgroundColor,textColor}` |
-| `disableDeploymentModeChooser` | `disable_deployment_mode_chooser` | Emitted only when `true` |
-
-Telemetry toggles and any other raw MDM key can be added via
-`cowork_3p.extra_keys` (merged last).
+Notes:
+- **Keys are the real MDM key names** (`inferenceGatewayBaseUrl`, not `base_url`).
+  Use the exact names from the [Claude Desktop configuration reference](https://claude.com/docs/third-party/claude-desktop/configuration).
+- **Native types, not JSON strings** — write `["*"]` and `{ "enabled": true }`,
+  not `"[\"*\"]"`. ccwb stringifies for the OS preference store; you don't.
+- **`managedMcpServers`** is merged with any `ccwb`-injected web-search server
+  when web search is enabled (de-duped by name).
+- The wizard only sets the bedrock/gateway switch; `cowork_mdm_keys` is edited in
+  the profile JSON (or seeded from an existing `.mobileconfig`), and round-trips
+  verbatim across `ccwb init` re-runs.
+- **Migration:** older profiles that used typed `gateway_*` fields are folded into
+  `cowork_mdm_keys` automatically on load — no manual conversion needed.
 
 ### Option 2: Configure via Setup UI
 

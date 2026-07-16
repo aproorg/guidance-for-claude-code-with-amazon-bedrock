@@ -13,8 +13,8 @@ from rich.panel import Panel
 from claude_code_with_bedrock.cli.utils.cowork_3p import (
     add_monitoring_config,
     add_websearch_mcp_config,
-    build_gateway_mdm_config,
     build_mdm_config,
+    build_raw_mdm_config,
     derive_model_aliases,
     generate_json,
     generate_mobileconfig,
@@ -105,32 +105,18 @@ class CoworkGenerateCommand(Command):
         console.print(f"[dim]Inference provider: {inference_provider}[/dim]")
 
         if inference_provider == "gateway":
-            gateway_config = {
-                "base_url": getattr(profile, "gateway_base_url", ""),
-                "credential_kind": getattr(profile, "gateway_credential_kind", "interactive"),
-                "oidc_issuer": getattr(profile, "gateway_oidc_issuer", ""),
-                "oidc_client_id": getattr(profile, "gateway_oidc_client_id", ""),
-                "oidc_scopes": getattr(profile, "gateway_oidc_scopes", "openid profile email"),
-                "oidc_redirect_port": getattr(profile, "gateway_oidc_redirect_port", None),
-                "oidc_bearer_token_type": getattr(profile, "gateway_oidc_bearer_token_type", "id_token"),
-                "custom_headers": getattr(profile, "gateway_custom_headers", {}) or {},
-                "models": getattr(profile, "gateway_models", []) or [],
-                "managed_mcp_servers": getattr(profile, "gateway_managed_mcp_servers", []) or [],
-                "banner": getattr(profile, "gateway_banner", {}) or {},
-                "disable_deployment_mode_chooser": getattr(profile, "gateway_disable_deployment_mode_chooser", False),
-            }
-            if not gateway_config["base_url"]:
+            # Gateway config is a raw bag of MDM keys, 1:1 with the .mobileconfig.
+            mdm_keys = getattr(profile, "cowork_mdm_keys", {}) or {}
+            if not mdm_keys.get("inferenceGatewayBaseUrl"):
                 console.print(
-                    "[yellow]⚠ Gateway provider selected but gateway_base_url is empty. "
-                    "Set it via 'ccwb init' or your profile JSON.[/yellow]"
+                    "[yellow]⚠ Gateway provider selected but cowork_mdm_keys has no "
+                    "inferenceGatewayBaseUrl. Edit your profile JSON (cowork_mdm_keys).[/yellow]"
                 )
-            console.print(f"[dim]Gateway: {gateway_config['base_url'] or '(unset)'}[/dim]")
+            console.print(f"[dim]Gateway: {mdm_keys.get('inferenceGatewayBaseUrl', '(unset)')}[/dim]")
+            console.print(f"[dim]MDM keys: {len(mdm_keys)}[/dim]")
             console.print(f"[dim]Output: {output_dir}[/dim]")
 
-            mdm_config = build_gateway_mdm_config(
-                gateway_config,
-                extra_keys=profile.cowork_3p_extra_keys or None,
-            )
+            mdm_config = build_raw_mdm_config(mdm_keys)
         else:
             # Determine Bedrock region
             bedrock_region = get_source_region_for_profile(profile)

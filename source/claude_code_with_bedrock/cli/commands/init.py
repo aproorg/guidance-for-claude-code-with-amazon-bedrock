@@ -1528,84 +1528,34 @@ class InitCommand(Command):
                 console.print("[dim]See: assets/docs/COWORK_3P.md → Custom MDM Keys[/dim]")
             config["cowork_3p"]["extra_keys"] = existing_extra
 
-            # Inference provider: Bedrock (default) or a custom OIDC-fronted gateway
-            # (e.g. LiteLLM). Gateway mode emits inferenceProvider=gateway MDM keys.
+            # Inference provider: Bedrock (default) or a custom gateway (e.g. LiteLLM).
+            # Gateway config is a raw bag of MDM keys (cowork_mdm_keys), edited in
+            # the profile JSON — too structured for prompts (OIDC block, models,
+            # MCP servers, headers, banner, egress). The wizard only sets the switch.
             saved_provider = config.get("cowork_3p", {}).get("inference_provider", "bedrock")
             inference_provider = questionary.select(
                 "Claude Desktop inference provider:",
                 choices=[
                     questionary.Choice("Amazon Bedrock (default)", value="bedrock"),
-                    questionary.Choice("Custom gateway (OIDC-fronted, e.g. LiteLLM)", value="gateway"),
+                    questionary.Choice("Custom gateway (raw MDM keys, e.g. LiteLLM)", value="gateway"),
                 ],
                 default=saved_provider,
             ).ask()
             config["cowork_3p"]["inference_provider"] = inference_provider or "bedrock"
 
             if inference_provider == "gateway":
-                gw = config.get("gateway", {})
-                console.print("\n[bold]Custom Gateway Configuration[/bold]")
-                gw["base_url"] = questionary.text(
-                    "Gateway base URL (inferenceGatewayBaseUrl):",
-                    default=gw.get("base_url", ""),
-                ).ask() or gw.get("base_url", "")
-                gw["oidc_issuer"] = questionary.text(
-                    "OIDC issuer URL:",
-                    default=gw.get("oidc_issuer", ""),
-                ).ask() or gw.get("oidc_issuer", "")
-                gw["oidc_client_id"] = questionary.text(
-                    "OIDC client ID:",
-                    default=gw.get("oidc_client_id", ""),
-                ).ask() or gw.get("oidc_client_id", "")
-                gw["oidc_scopes"] = questionary.text(
-                    "OIDC scopes (space-separated):",
-                    default=gw.get("oidc_scopes", "openid profile email"),
-                ).ask() or gw.get("oidc_scopes", "openid profile email")
-                port_str = questionary.text(
-                    "OIDC redirect port (blank = client default):",
-                    default=str(gw.get("oidc_redirect_port") or ""),
-                ).ask()
-                # Empty -> None (client picks an ephemeral port); non-numeric -> keep prior.
-                if port_str and port_str.strip().isdigit():
-                    gw["oidc_redirect_port"] = int(port_str.strip())
-                else:
-                    gw["oidc_redirect_port"] = gw.get("oidc_redirect_port")
-                gw["oidc_bearer_token_type"] = questionary.select(
-                    "OIDC bearer token type:",
-                    choices=["id_token", "access_token"],
-                    default=gw.get("oidc_bearer_token_type", "id_token"),
-                ).ask() or gw.get("oidc_bearer_token_type", "id_token")
-
-                # Banner (optional org label shown in Claude Desktop).
-                if questionary.confirm(
-                    "Configure an org banner?",
-                    default=bool(gw.get("banner", {}).get("enabled")),
-                ).ask():
-                    banner = gw.get("banner", {}) or {}
-                    banner["enabled"] = True
-                    banner["text"] = questionary.text(
-                        "Banner text:", default=banner.get("text", "")
-                    ).ask() or banner.get("text", "")
-                    banner["backgroundColor"] = questionary.text(
-                        "Banner background color (hex):", default=banner.get("backgroundColor", "#000000")
-                    ).ask() or banner.get("backgroundColor", "#000000")
-                    banner["textColor"] = questionary.text(
-                        "Banner text color (hex):", default=banner.get("textColor", "#FFFFFF")
-                    ).ask() or banner.get("textColor", "#FFFFFF")
-                    gw["banner"] = banner
-
-                # models, custom_headers, managed_mcp_servers are structured JSON —
-                # too fiddly for prompts. Advise editing profile JSON directly, and
-                # preserve any values already present (round-trip safe).
-                gw.setdefault("models", gw.get("models", []))
-                gw.setdefault("custom_headers", gw.get("custom_headers", {}))
-                gw.setdefault("managed_mcp_servers", gw.get("managed_mcp_servers", []))
+                existing_mdm = config.get("cowork_mdm_keys", {}) or {}
                 console.print(
-                    "[dim]Models, custom headers, and managed MCP servers are edited directly in "
-                    "your profile JSON (gateway.models / gateway.custom_headers / "
-                    "gateway.managed_mcp_servers). See assets/docs/COWORK_3P.md → Gateway provider.[/dim]"
+                    f"[green]✓[/green] Gateway provider selected "
+                    f"([cyan]{len(existing_mdm)}[/cyan] MDM key(s) configured)"
                 )
-                config["gateway"] = gw
-                console.print("[green]✓[/green] Gateway inference provider configured")
+                console.print(
+                    "[dim]Gateway config lives in the profile's [cyan]cowork_mdm_keys[/cyan] — raw Claude "
+                    "Desktop 3P keys (inferenceGatewayBaseUrl, inferenceGatewayOidc, inferenceModels, "
+                    "managedMcpServers, banner, coworkEgressAllowedHosts, …). Edit the profile JSON, or "
+                    "seed it from an existing .mobileconfig. See assets/docs/COWORK_3P.md → Gateway provider.[/dim]"
+                )
+                config["cowork_mdm_keys"] = existing_mdm
 
             # Generate Claude Desktop service token for ALB auth bypass (central mode only).
             # Claude Desktop can't do OIDC, so this static token in X-Cowork-Token header
@@ -2760,23 +2710,10 @@ class InitCommand(Command):
             "cowork_chat_advanced_file_analysis": config_data.get("cowork_3p", {}).get(
                 "chat_advanced_file_analysis", True
             ),
-            # Claude Desktop inference provider + gateway config (round-trip via
-            # the "gateway" section — mirrored in _check_existing_deployment).
+            # Claude Desktop inference provider + raw gateway MDM keys. cowork_mdm_keys
+            # round-trips verbatim (mirrored in _check_existing_deployment).
             "cowork_inference_provider": config_data.get("cowork_3p", {}).get("inference_provider", "bedrock"),
-            "gateway_base_url": config_data.get("gateway", {}).get("base_url", ""),
-            "gateway_credential_kind": config_data.get("gateway", {}).get("credential_kind", "interactive"),
-            "gateway_oidc_issuer": config_data.get("gateway", {}).get("oidc_issuer", ""),
-            "gateway_oidc_client_id": config_data.get("gateway", {}).get("oidc_client_id", ""),
-            "gateway_oidc_scopes": config_data.get("gateway", {}).get("oidc_scopes", "openid profile email"),
-            "gateway_oidc_redirect_port": config_data.get("gateway", {}).get("oidc_redirect_port"),
-            "gateway_oidc_bearer_token_type": config_data.get("gateway", {}).get("oidc_bearer_token_type", "id_token"),
-            "gateway_custom_headers": config_data.get("gateway", {}).get("custom_headers", {}),
-            "gateway_models": config_data.get("gateway", {}).get("models", []),
-            "gateway_managed_mcp_servers": config_data.get("gateway", {}).get("managed_mcp_servers", []),
-            "gateway_banner": config_data.get("gateway", {}).get("banner", {}),
-            "gateway_disable_deployment_mode_chooser": config_data.get("gateway", {}).get(
-                "disable_deployment_mode_chooser", False
-            ),
+            "cowork_mdm_keys": config_data.get("cowork_mdm_keys", {}),
             "settings_target": "managed"
             if (self._io and self.option("managed"))
             else config_data.get("settings_target", "user"),
@@ -3155,36 +3092,10 @@ class InitCommand(Command):
             cowork_3p_config["inference_provider"] = getattr(profile, "cowork_inference_provider", "bedrock")
             existing_config["cowork_3p"] = cowork_3p_config
 
-            # Add gateway configuration (round-trips the wizard_fields "gateway"
-            # section — mirrors _save_configuration). Only emit non-default values
-            # so bedrock profiles don't grow an empty gateway block.
-            gateway_config: dict = {}
-            if getattr(profile, "gateway_base_url", ""):
-                gateway_config["base_url"] = profile.gateway_base_url
-            if getattr(profile, "gateway_credential_kind", "interactive") != "interactive":
-                gateway_config["credential_kind"] = profile.gateway_credential_kind
-            if getattr(profile, "gateway_oidc_issuer", ""):
-                gateway_config["oidc_issuer"] = profile.gateway_oidc_issuer
-            if getattr(profile, "gateway_oidc_client_id", ""):
-                gateway_config["oidc_client_id"] = profile.gateway_oidc_client_id
-            if getattr(profile, "gateway_oidc_scopes", "openid profile email") != "openid profile email":
-                gateway_config["oidc_scopes"] = profile.gateway_oidc_scopes
-            if getattr(profile, "gateway_oidc_redirect_port", None) is not None:
-                gateway_config["oidc_redirect_port"] = profile.gateway_oidc_redirect_port
-            if getattr(profile, "gateway_oidc_bearer_token_type", "id_token") != "id_token":
-                gateway_config["oidc_bearer_token_type"] = profile.gateway_oidc_bearer_token_type
-            if getattr(profile, "gateway_custom_headers", {}):
-                gateway_config["custom_headers"] = profile.gateway_custom_headers
-            if getattr(profile, "gateway_models", []):
-                gateway_config["models"] = profile.gateway_models
-            if getattr(profile, "gateway_managed_mcp_servers", []):
-                gateway_config["managed_mcp_servers"] = profile.gateway_managed_mcp_servers
-            if getattr(profile, "gateway_banner", {}):
-                gateway_config["banner"] = profile.gateway_banner
-            if getattr(profile, "gateway_disable_deployment_mode_chooser", False):
-                gateway_config["disable_deployment_mode_chooser"] = True
-            if gateway_config:
-                existing_config["gateway"] = gateway_config
+            # Add raw gateway MDM keys (round-trips verbatim; mirrors _save_configuration).
+            # Only emit when non-empty so bedrock profiles don't grow an empty block.
+            if getattr(profile, "cowork_mdm_keys", None):
+                existing_config["cowork_mdm_keys"] = profile.cowork_mdm_keys
 
             # Add CoWork dynamic config mode
             if profile.cowork_config_delivery and profile.cowork_config_delivery != "static":
