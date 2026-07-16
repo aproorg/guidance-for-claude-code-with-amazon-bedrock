@@ -458,16 +458,16 @@ Checks credential-process binary, config.json, AWS profile, Claude Code
 settings, resolved auth mode (via --explain), and telemetry proxy status.
 
 Use after running the installer to verify everything is working:
-  <info>poetry run ccwb doctor</info>
+  <info>uv run ccwb doctor</info>
 
 Live checks (actually attempts auth + proxy connectivity):
-  <info>poetry run ccwb doctor --live</info>
+  <info>uv run ccwb doctor --live</info>
 
 Detailed config dump for troubleshooting:
-  <info>poetry run ccwb doctor --verbose</info>
+  <info>uv run ccwb doctor --verbose</info>
 
 Machine-readable output (pipe to scripts or support):
-  <info>poetry run ccwb doctor --json</info>
+  <info>uv run ccwb doctor --json</info>
 """
 
     options = [

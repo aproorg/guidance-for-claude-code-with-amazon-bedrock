@@ -104,7 +104,7 @@ class TestCommand(Command):
                 console.print(f"[dim]Using package from: {package_dir}[/dim]")
 
         if not package_dir:
-            console.print("[red]No package found. Run 'poetry run ccwb package' first.[/red]")
+            console.print("[red]No package found. Run 'uv run ccwb package' first.[/red]")
             console.print("[dim]Searched in:[/dim]")
             console.print(f"[dim]  - {source_dist}/{test_profile_name}/<timestamp>/[/dim]")
             console.print(f"[dim]  - {local_dist}/{test_profile_name}/<timestamp>/[/dim]")
@@ -308,7 +308,7 @@ class TestCommand(Command):
 
         if not profile:
             console.print(
-                f"[red]Profile '{test_profile_name}' not found in configuration. Run 'poetry run ccwb \
+                f"[red]Profile '{test_profile_name}' not found in configuration. Run 'uv run ccwb \
                 init' first.[/red]"
             )
             return 1

@@ -82,7 +82,7 @@ class CoworkGenerateCommand(Command):
         profile = config.get_profile(profile_name)
 
         if not profile:
-            console.print("[red]No deployment found. Run 'poetry run ccwb init' first.[/red]")
+            console.print("[red]No deployment found. Run 'uv run ccwb init' first.[/red]")
             return 1
 
         # Determine output directory

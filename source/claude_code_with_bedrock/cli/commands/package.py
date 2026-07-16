@@ -263,9 +263,9 @@ class PackageCommand(Command):
         if self.option("status") is not None:
             console.print("[yellow]⚠️  DEPRECATED: Status check has moved to the builds command[/yellow]")
             console.print("\nUse one of these commands instead:")
-            console.print("  • [cyan]poetry run ccwb builds[/cyan]                    (list all recent builds)")
-            console.print("  • [cyan]poetry run ccwb builds --status <build-id>[/cyan] (check specific build)")
-            console.print("  • [cyan]poetry run ccwb builds --status latest[/cyan]    (check latest build)")
+            console.print("  • [cyan]uv run ccwb builds[/cyan]                    (list all recent builds)")
+            console.print("  • [cyan]uv run ccwb builds --status <build-id>[/cyan] (check specific build)")
+            console.print("  • [cyan]uv run ccwb builds --status latest[/cyan]    (check latest build)")
             console.print("\nRedirecting to builds command...\n")
             return self._check_build_status(self.option("status"), console)
 
@@ -276,7 +276,7 @@ class PackageCommand(Command):
         profile = config.get_profile(profile_name)
 
         if not profile:
-            console.print("[red]No deployment found. Run 'poetry run ccwb init' first.[/red]")
+            console.print("[red]No deployment found. Run 'uv run ccwb init' first.[/red]")
             return 1
 
         # Run configuration validation (unless skipped)
@@ -743,9 +743,9 @@ class PackageCommand(Command):
             console.print("\n[bold cyan]Windows binaries are building in AWS CodeBuild[/bold cyan]")
             console.print("Local configuration files will be generated now for distribution.")
             console.print("\nTo check build status:")
-            console.print("  [cyan]poetry run ccwb builds[/cyan]")
+            console.print("  [cyan]uv run ccwb builds[/cyan]")
             console.print("\nOnce complete, retrieve binaries with:")
-            console.print("  [cyan]poetry run ccwb distribute[/cyan]\n")
+            console.print("  [cyan]uv run ccwb distribute[/cyan]\n")
 
         # Create configuration
         console.print("\n[cyan]Creating configuration...[/cyan]")
@@ -845,11 +845,11 @@ class PackageCommand(Command):
 
         # Show next steps
         console.print("\n[bold]Next steps:[/bold]")
-        console.print("After installation, verify with: [cyan]poetry run ccwb doctor[/cyan]")
+        console.print("After installation, verify with: [cyan]uv run ccwb doctor[/cyan]")
 
         # Only show distribute command if distribution is enabled
         if profile.enable_distribution:
-            console.print("To create a distribution package: [cyan]poetry run ccwb distribute[/cyan]")
+            console.print("To create a distribution package: [cyan]uv run ccwb distribute[/cyan]")
         else:
             console.print("Share the dist folder with your users for installation")
 
@@ -871,7 +871,7 @@ class PackageCommand(Command):
             if not build_id or build_id == "latest":
                 build_info_file = Path.home() / ".claude-code" / "latest-build.json"
                 if not build_info_file.exists():
-                    console.print("[red]No recent builds found. Start a build with 'poetry run ccwb package'[/red]")
+                    console.print("[red]No recent builds found. Start a build with 'uv run ccwb package'[/red]")
                     return 1
 
                 with open(build_info_file, encoding="utf-8") as f:
@@ -885,7 +885,7 @@ class PackageCommand(Command):
             profile_name = self.option("profile")
             profile = config.get_profile(profile_name)
             if not profile:
-                console.print("[red]No configuration found. Run 'poetry run ccwb init' first.[/red]")
+                console.print("[red]No configuration found. Run 'uv run ccwb init' first.[/red]")
                 return 1
 
             codebuild = boto3.client("codebuild", region_name=get_codebuild_region(profile))
@@ -913,7 +913,7 @@ class PackageCommand(Command):
                 console.print(f"Duration: {build.get('buildDurationInMinutes', 'Unknown')} minutes")
                 console.print("\n[bold]Windows build artifacts are ready![/bold]")
                 console.print("Next steps:")
-                console.print("  Run: [cyan]poetry run ccwb distribute[/cyan]")
+                console.print("  Run: [cyan]uv run ccwb distribute[/cyan]")
                 console.print("  This will download Windows artifacts from S3 and create your distribution package")
             else:
                 console.print(f"[red]✗ Build {status.lower()}[/red]")
@@ -1332,12 +1332,12 @@ class PackageCommand(Command):
         # Check if Nuitka is available (through Poetry)
         source_dir = Path(__file__).parent.parent.parent.parent
         nuitka_check = subprocess.run(
-            ["poetry", "run", "python", "-m", "nuitka", "--version"], capture_output=True, text=True, cwd=source_dir
+            ["uv", "run", "python", "-m", "nuitka", "--version"], capture_output=True, text=True, cwd=source_dir
         )
         if nuitka_check.returncode != 0:
             raise RuntimeError(
                 "Nuitka not found. Please install it:\n"
-                "  poetry add --group dev nuitka ordered-set zstandard\n\n"
+                "  uv add --group dev nuitka ordered-set zstandard\n\n"
                 "Note: Nuitka requires Python 3.10-3.12."
             )
 
@@ -1358,13 +1358,13 @@ class PackageCommand(Command):
             cmd = [
                 "arch",
                 "-x86_64",  # Run under Rosetta
-                "poetry",
+                "uv",
                 "run",
                 "nuitka",
             ]
         else:
             cmd = [
-                "poetry",
+                "uv",
                 "run",
                 "nuitka",
             ]
@@ -1482,9 +1482,9 @@ class PackageCommand(Command):
                 str(src_file),
             ]
         else:
-            # Native build: use Poetry environment directly
+            # Native build: use the uv-managed environment directly
             cmd = [
-                "poetry",
+                "uv",
                 "run",
                 "pyinstaller",
                 "--onefile",
@@ -1546,7 +1546,7 @@ class PackageCommand(Command):
 
         # Build PyInstaller command
         cmd = [
-            "poetry",
+            "uv",
             "run",
             "pyinstaller",
             "--onefile",
@@ -1999,7 +1999,7 @@ RUN pyinstaller \
                                 f"[yellow]Windows build already in progress (started "
                                 f"{build['startTime'].strftime('%Y-%m-%d %H:%M')})[/yellow]"
                             )
-                            console.print("Check status: [cyan]poetry run ccwb builds[/cyan]")
+                            console.print("Check status: [cyan]uv run ccwb builds[/cyan]")
                             console.print("[dim]Note: Package will be created without Windows binaries[/dim]")
                             # Don't return early - continue to create package with available binaries
         except Exception as e:
@@ -2013,9 +2013,9 @@ RUN pyinstaller \
         if not profile or not profile.enable_codebuild:
             console.print("[red]CodeBuild is not enabled for this profile.[/red]")
             console.print("To enable CodeBuild for Windows builds:")
-            console.print("  1. Run: poetry run ccwb init")
+            console.print("  1. Run: uv run ccwb init")
             console.print("  2. Answer 'Yes' when asked about Windows build support")
-            console.print("  3. Run: poetry run ccwb deploy codebuild")
+            console.print("  3. Run: uv run ccwb deploy codebuild")
             raise RuntimeError("CodeBuild not enabled")
 
         # Get CodeBuild stack outputs
@@ -2024,7 +2024,7 @@ RUN pyinstaller \
             stack_outputs = get_stack_outputs(stack_name, get_codebuild_region(profile))
         except Exception:
             console.print(f"[red]CodeBuild stack not found: {stack_name}[/red]")
-            console.print("Run: poetry run ccwb deploy codebuild")
+            console.print("Run: uv run ccwb deploy codebuild")
             raise RuntimeError("CodeBuild stack not deployed") from None
 
         bucket_name = stack_outputs.get("BuildBucket")
@@ -2090,13 +2090,13 @@ RUN pyinstaller \
         console.print("Build will take approximately 20+ minutes to complete.")
 
         console.print("\n[bold]Monitor build progress:[/bold]")
-        console.print("  [cyan]poetry run ccwb builds[/cyan]")
+        console.print("  [cyan]uv run ccwb builds[/cyan]")
         console.print("  This shows the current status and elapsed time")
 
         console.print("\n[bold]Next steps:[/bold]")
         console.print("  1. Wait for build to complete (you can continue working)")
-        console.print("  2. Run [cyan]poetry run ccwb builds[/cyan] to check completion status")
-        console.print("  3. Once complete, run [cyan]poetry run ccwb distribute[/cyan]")
+        console.print("  2. Run [cyan]uv run ccwb builds[/cyan] to check completion status")
+        console.print("  3. Once complete, run [cyan]uv run ccwb distribute[/cyan]")
         console.print("     This will download Windows binaries and create your distribution package")
 
         # Get profile to show distribution-specific info
@@ -2256,7 +2256,7 @@ RUN pyinstaller \
             ]
         else:
             cmd = [
-                "poetry",
+                "uv",
                 "run",
                 "pyinstaller",
                 "--onefile",
@@ -2348,13 +2348,13 @@ RUN pyinstaller \
             cmd = [
                 "arch",
                 "-x86_64",  # Run under Rosetta
-                "poetry",
+                "uv",
                 "run",
                 "nuitka",
             ]
         else:
             cmd = [
-                "poetry",
+                "uv",
                 "run",
                 "nuitka",
             ]
@@ -2542,7 +2542,7 @@ RUN pyinstaller \
             console.print("  • claude-settings/settings.json")
         console.print(f"\nBinaries copied from: [dim]{source_dir}[/dim]")
         console.print(
-            "\n[bold]Next: Run '[cyan]poetry run ccwb distribute --per-os[/cyan]' to create distribution packages.[/bold]"
+            "\n[bold]Next: Run '[cyan]uv run ccwb distribute --per-os[/cyan]' to create distribution packages.[/bold]"
         )
         return 0
 

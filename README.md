@@ -87,7 +87,7 @@ This guidance integrates Claude Code CLI and Claude Desktop with your existing O
 If you've deployed this guidance for Claude Code, extend it to Claude Cowork (Claude Desktop) with one command:
 
 ```bash
-poetry run ccwb cowork generate
+uv run ccwb cowork generate
 ```
 
 This generates MDM configuration files (JSON, macOS .mobileconfig, Windows .reg) using your existing deployment profile. See the [CoWork 3P Guide](assets/docs/COWORK_3P.md) for setup and deployment details.

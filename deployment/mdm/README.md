@@ -8,13 +8,13 @@ Enterprise deployment templates for managing Claude Desktop with Amazon Bedrock 
 
 ```bash
 # Generate all formats (JSON, macOS, Windows .reg, ADMX, Intune script)
-poetry run ccwb cowork generate --format all
+uv run ccwb cowork generate --format all
 
 # Generate only ADMX templates for Group Policy / Intune
-poetry run ccwb cowork generate --format admx
+uv run ccwb cowork generate --format admx
 
 # Generate only Intune platform script
-poetry run ccwb cowork generate --format ps1
+uv run ccwb cowork generate --format ps1
 ```
 
 Generated files are pre-populated with your Bedrock region, profile name, and model aliases.
