@@ -14,6 +14,7 @@ from claude_code_with_bedrock.cli.utils.cowork_3p import (
     add_monitoring_config,
     add_websearch_mcp_config,
     build_mdm_config,
+    build_raw_mdm_config,
     derive_model_aliases,
     generate_json,
     generate_mobileconfig,
@@ -98,35 +99,55 @@ class CoworkGenerateCommand(Command):
             console.print(f"[red]Invalid format '{output_format}'. Must be one of: {', '.join(valid_formats)}[/red]")
             return 1
 
-        # Determine Bedrock region
-        bedrock_region = get_source_region_for_profile(profile)
-
-        # Derive model aliases
-        models_option = self.option("models")
-        if models_option:
-            model_aliases = [m.strip() for m in models_option.split(",")]
-        else:
-            model_aliases = derive_model_aliases()
+        inference_provider = getattr(profile, "cowork_inference_provider", "bedrock")
 
         console.print(f"\n[dim]Profile: {profile_name}[/dim]")
-        console.print(f"[dim]Bedrock region: {bedrock_region}[/dim]")
-        console.print(f"[dim]Models: {', '.join(model_aliases)}[/dim]")
-        console.print(f"[dim]Output: {output_dir}[/dim]")
+        console.print(f"[dim]Inference provider: {inference_provider}[/dim]")
 
-        # Build the MDM configuration using shared utility
-        mdm_config = build_mdm_config(
-            bedrock_region=bedrock_region,
-            model_aliases=model_aliases,
-            profile_name=profile_name,
-            extra_keys=profile.cowork_3p_extra_keys or None,
-            credential_mode=getattr(profile, "cowork_credential_mode", "helper"),
-            credential_helper_ttl_sec=getattr(profile, "cowork_credential_helper_ttl_sec", 3500),
-        )
+        if inference_provider == "gateway":
+            # Gateway config is a raw bag of MDM keys, 1:1 with the .mobileconfig.
+            mdm_keys = getattr(profile, "cowork_mdm_keys", {}) or {}
+            if not mdm_keys.get("inferenceGatewayBaseUrl"):
+                console.print(
+                    "[yellow]⚠ Gateway provider selected but cowork_mdm_keys has no "
+                    "inferenceGatewayBaseUrl. Edit your profile JSON (cowork_mdm_keys).[/yellow]"
+                )
+            console.print(f"[dim]Gateway: {mdm_keys.get('inferenceGatewayBaseUrl', '(unset)')}[/dim]")
+            console.print(f"[dim]MDM keys: {len(mdm_keys)}[/dim]")
+            console.print(f"[dim]Output: {output_dir}[/dim]")
 
-        # Add monitoring OTLP endpoint if available
+            mdm_config = build_raw_mdm_config(mdm_keys)
+        else:
+            # Determine Bedrock region
+            bedrock_region = get_source_region_for_profile(profile)
+
+            # Derive model aliases
+            models_option = self.option("models")
+            if models_option:
+                model_aliases = [m.strip() for m in models_option.split(",")]
+            else:
+                model_aliases = derive_model_aliases()
+
+            console.print(f"[dim]Bedrock region: {bedrock_region}[/dim]")
+            console.print(f"[dim]Models: {', '.join(model_aliases)}[/dim]")
+            console.print(f"[dim]Output: {output_dir}[/dim]")
+
+            # Build the MDM configuration using shared utility
+            mdm_config = build_mdm_config(
+                bedrock_region=bedrock_region,
+                model_aliases=model_aliases,
+                profile_name=profile_name,
+                extra_keys=profile.cowork_3p_extra_keys or None,
+                credential_mode=getattr(profile, "cowork_credential_mode", "helper"),
+                credential_helper_ttl_sec=getattr(profile, "cowork_credential_helper_ttl_sec", 3500),
+            )
+
+        # Add monitoring OTLP endpoint if available (both providers)
         add_monitoring_config(mdm_config, profile, console)
 
-        # Add the AgentCore web search gateway as a managed MCP server (if enabled)
+        # Add the AgentCore web search gateway as a managed MCP server (if enabled).
+        # Gates on profile.web_search_enabled, so this no-ops unless the ccwb
+        # web-search stack is deployed — independent of the inference provider.
         add_websearch_mcp_config(mdm_config, profile, console)
 
         # Generate requested formats

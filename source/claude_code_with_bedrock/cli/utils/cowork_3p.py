@@ -136,6 +136,32 @@ def _credential_process_path(profile_name: str) -> dict[str, str]:
     }
 
 
+def build_raw_mdm_config(mdm_keys: dict) -> dict:
+    """Build the CoWork 3P MDM config for a custom gateway from raw MDM keys.
+
+    A gateway profile is simply a set of Claude Desktop 3P MDM keys 1:1 with the
+    .mobileconfig payload (``inferenceGatewayBaseUrl``, ``inferenceGatewayOidc``,
+    ``inferenceModels``, ``managedMcpServers``, ``banner``,
+    ``coworkEgressAllowedHosts``, …). There is no per-key modeling: whatever the
+    admin puts in the dict is what ships. Values are native types (str/bool/int/
+    list/dict) — the format generators (generate_mobileconfig / generate_reg_file
+    / …) stringify and JSON-encode them per the MDM store convention, so nested
+    OIDC/model/banner objects serialize correctly with no work here.
+
+    ``inferenceProvider`` defaults to ``"gateway"`` but the dict may override it
+    (e.g. a raw ``anthropic``/``vertex`` gateway profile). The chain that follows
+    in cowork.py (add_monitoring_config / add_websearch_mcp_config) may still merge
+    additional keys into the returned dict.
+
+    Args:
+        mdm_keys: Raw MDM key→value pairs (native types).
+
+    Returns:
+        Dictionary of MDM configuration key-value pairs.
+    """
+    return {"inferenceProvider": "gateway", **(mdm_keys or {})}
+
+
 def build_mdm_config(
     bedrock_region: str,
     model_aliases: list[str],
@@ -144,7 +170,9 @@ def build_mdm_config(
     credential_mode: str = "helper",
     credential_helper_ttl_sec: int = 3500,
 ) -> dict:
-    """Build the base CoWork 3P MDM configuration dictionary.
+    """Build the base CoWork 3P MDM configuration dictionary (Bedrock provider).
+
+    For the custom gateway provider, use build_gateway_mdm_config instead.
 
     Supports two credential modes:
 
@@ -483,16 +511,23 @@ def generate_mobileconfig(output_dir: Path, mdm_config: dict) -> Path:
 
     # Per Claude CoWork docs: all values are stored as strings in the OS preference
     # store, even booleans, integers, and arrays. Arrays must be JSON-encoded strings.
+    # Escape only the characters that MUST be escaped in XML element text (& < >).
+    # quote=False leaves " and ' raw — valid inside an element (quotes only need
+    # escaping in attributes) and keeps JSON values readable, matching a
+    # hand-authored .mobileconfig instead of emitting &quot; noise.
+    def _xe(s: str) -> str:
+        return xml_escape(s, quote=False)
+
     payload_items = []
     for key, value in _mdm_keys_resolved(mdm_config, WEBSEARCH_HEADERS_HELPER_POSIX).items():
-        payload_items.append(f"\t\t\t<key>{xml_escape(key)}</key>")
+        payload_items.append(f"\t\t\t<key>{_xe(key)}</key>")
         if isinstance(value, bool):
             string_value = "true" if value else "false"
         elif isinstance(value, list | dict):
             string_value = json.dumps(value)
         else:
             string_value = str(value)
-        payload_items.append(f"\t\t\t<string>{xml_escape(string_value)}</string>")
+        payload_items.append(f"\t\t\t<string>{_xe(string_value)}</string>")
 
     payload_content = "\n".join(payload_items)
 

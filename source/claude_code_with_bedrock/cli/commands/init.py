@@ -1528,6 +1528,35 @@ class InitCommand(Command):
                 console.print("[dim]See: assets/docs/COWORK_3P.md → Custom MDM Keys[/dim]")
             config["cowork_3p"]["extra_keys"] = existing_extra
 
+            # Inference provider: Bedrock (default) or a custom gateway (e.g. LiteLLM).
+            # Gateway config is a raw bag of MDM keys (cowork_mdm_keys), edited in
+            # the profile JSON — too structured for prompts (OIDC block, models,
+            # MCP servers, headers, banner, egress). The wizard only sets the switch.
+            saved_provider = config.get("cowork_3p", {}).get("inference_provider", "bedrock")
+            inference_provider = questionary.select(
+                "Claude Desktop inference provider:",
+                choices=[
+                    questionary.Choice("Amazon Bedrock (default)", value="bedrock"),
+                    questionary.Choice("Custom gateway (raw MDM keys, e.g. LiteLLM)", value="gateway"),
+                ],
+                default=saved_provider,
+            ).ask()
+            config["cowork_3p"]["inference_provider"] = inference_provider or "bedrock"
+
+            if inference_provider == "gateway":
+                existing_mdm = config.get("cowork_mdm_keys", {}) or {}
+                console.print(
+                    f"[green]✓[/green] Gateway provider selected "
+                    f"([cyan]{len(existing_mdm)}[/cyan] MDM key(s) configured)"
+                )
+                console.print(
+                    "[dim]Gateway config lives in the profile's [cyan]cowork_mdm_keys[/cyan] — raw Claude "
+                    "Desktop 3P keys (inferenceGatewayBaseUrl, inferenceGatewayOidc, inferenceModels, "
+                    "managedMcpServers, banner, coworkEgressAllowedHosts, …). Edit the profile JSON, or "
+                    "seed it from an existing .mobileconfig. See assets/docs/COWORK_3P.md → Gateway provider.[/dim]"
+                )
+                config["cowork_mdm_keys"] = existing_mdm
+
             # Generate Claude Desktop service token for ALB auth bypass (central mode only).
             # Claude Desktop can't do OIDC, so this static token in X-Cowork-Token header
             # bypasses JWT validation on the ALB listener.
@@ -2681,6 +2710,10 @@ class InitCommand(Command):
             "cowork_chat_advanced_file_analysis": config_data.get("cowork_3p", {}).get(
                 "chat_advanced_file_analysis", True
             ),
+            # Claude Desktop inference provider + raw gateway MDM keys. cowork_mdm_keys
+            # round-trips verbatim (mirrored in _check_existing_deployment).
+            "cowork_inference_provider": config_data.get("cowork_3p", {}).get("inference_provider", "bedrock"),
+            "cowork_mdm_keys": config_data.get("cowork_mdm_keys", {}),
             "settings_target": "managed"
             if (self._io and self.option("managed"))
             else config_data.get("settings_target", "user"),
@@ -3056,7 +3089,13 @@ class InitCommand(Command):
                 cowork_3p_config["chat_tab_enabled"] = True
             if profile.cowork_chat_advanced_file_analysis:
                 cowork_3p_config["chat_advanced_file_analysis"] = True
+            cowork_3p_config["inference_provider"] = getattr(profile, "cowork_inference_provider", "bedrock")
             existing_config["cowork_3p"] = cowork_3p_config
+
+            # Add raw gateway MDM keys (round-trips verbatim; mirrors _save_configuration).
+            # Only emit when non-empty so bedrock profiles don't grow an empty block.
+            if getattr(profile, "cowork_mdm_keys", None):
+                existing_config["cowork_mdm_keys"] = profile.cowork_mdm_keys
 
             # Add CoWork dynamic config mode
             if profile.cowork_config_delivery and profile.cowork_config_delivery != "static":
