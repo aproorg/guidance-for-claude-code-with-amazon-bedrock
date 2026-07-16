@@ -46,11 +46,11 @@ class StatusCommand(Command):
 
         if not profile:
             if profile_name:
-                console.print(f"[red]Profile '{profile_name}' not found. Run 'poetry run ccwb init' first.[/red]")
+                console.print(f"[red]Profile '{profile_name}' not found. Run 'uv run ccwb init' first.[/red]")
             else:
                 console.print(
-                    "[red]No active profile set. Run 'poetry run ccwb init' or "
-                    "'poetry run ccwb context use <profile>' first.[/red]"
+                    "[red]No active profile set. Run 'uv run ccwb init' or "
+                    "'uv run ccwb context use <profile>' first.[/red]"
                 )
             return 1
 
@@ -141,7 +141,7 @@ class StatusCommand(Command):
         if detailed:
             console.print("\n[bold]Next Steps[/bold]")
             if not dist_dir.exists():
-                console.print("1. Run [cyan]poetry run ccwb package[/cyan] to create distribution")
+                console.print("1. Run [cyan]uv run ccwb package[/cyan] to create distribution")
             console.print("2. Distribute package to users")
             console.print("3. Users run ./install.sh")
 
@@ -150,7 +150,7 @@ class StatusCommand(Command):
             console.print(
                 "• Test authentication: [dim]export AWS_PROFILE=ClaudeCode && aws sts get-caller-identity[/dim]"
             )
-            console.print("• Get monitoring token: [dim]poetry run ccwb get-monitoring-token[/dim]")
+            console.print("• Get monitoring token: [dim]uv run ccwb get-monitoring-token[/dim]")
 
         return 0
 

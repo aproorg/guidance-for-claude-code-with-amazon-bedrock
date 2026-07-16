@@ -13,6 +13,7 @@ from rich.panel import Panel
 from claude_code_with_bedrock.cli.utils.cowork_3p import (
     add_monitoring_config,
     add_websearch_mcp_config,
+    build_gateway_mdm_config,
     build_mdm_config,
     derive_model_aliases,
     generate_json,
@@ -81,7 +82,7 @@ class CoworkGenerateCommand(Command):
         profile = config.get_profile(profile_name)
 
         if not profile:
-            console.print("[red]No deployment found. Run 'poetry run ccwb init' first.[/red]")
+            console.print("[red]No deployment found. Run 'uv run ccwb init' first.[/red]")
             return 1
 
         # Determine output directory
@@ -98,35 +99,69 @@ class CoworkGenerateCommand(Command):
             console.print(f"[red]Invalid format '{output_format}'. Must be one of: {', '.join(valid_formats)}[/red]")
             return 1
 
-        # Determine Bedrock region
-        bedrock_region = get_source_region_for_profile(profile)
-
-        # Derive model aliases
-        models_option = self.option("models")
-        if models_option:
-            model_aliases = [m.strip() for m in models_option.split(",")]
-        else:
-            model_aliases = derive_model_aliases()
+        inference_provider = getattr(profile, "cowork_inference_provider", "bedrock")
 
         console.print(f"\n[dim]Profile: {profile_name}[/dim]")
-        console.print(f"[dim]Bedrock region: {bedrock_region}[/dim]")
-        console.print(f"[dim]Models: {', '.join(model_aliases)}[/dim]")
-        console.print(f"[dim]Output: {output_dir}[/dim]")
+        console.print(f"[dim]Inference provider: {inference_provider}[/dim]")
 
-        # Build the MDM configuration using shared utility
-        mdm_config = build_mdm_config(
-            bedrock_region=bedrock_region,
-            model_aliases=model_aliases,
-            profile_name=profile_name,
-            extra_keys=profile.cowork_3p_extra_keys or None,
-            credential_mode=getattr(profile, "cowork_credential_mode", "helper"),
-            credential_helper_ttl_sec=getattr(profile, "cowork_credential_helper_ttl_sec", 3500),
-        )
+        if inference_provider == "gateway":
+            gateway_config = {
+                "base_url": getattr(profile, "gateway_base_url", ""),
+                "credential_kind": getattr(profile, "gateway_credential_kind", "interactive"),
+                "oidc_issuer": getattr(profile, "gateway_oidc_issuer", ""),
+                "oidc_client_id": getattr(profile, "gateway_oidc_client_id", ""),
+                "oidc_scopes": getattr(profile, "gateway_oidc_scopes", "openid profile email"),
+                "oidc_redirect_port": getattr(profile, "gateway_oidc_redirect_port", None),
+                "oidc_bearer_token_type": getattr(profile, "gateway_oidc_bearer_token_type", "id_token"),
+                "custom_headers": getattr(profile, "gateway_custom_headers", {}) or {},
+                "models": getattr(profile, "gateway_models", []) or [],
+                "managed_mcp_servers": getattr(profile, "gateway_managed_mcp_servers", []) or [],
+                "banner": getattr(profile, "gateway_banner", {}) or {},
+                "disable_deployment_mode_chooser": getattr(profile, "gateway_disable_deployment_mode_chooser", False),
+            }
+            if not gateway_config["base_url"]:
+                console.print(
+                    "[yellow]⚠ Gateway provider selected but gateway_base_url is empty. "
+                    "Set it via 'ccwb init' or your profile JSON.[/yellow]"
+                )
+            console.print(f"[dim]Gateway: {gateway_config['base_url'] or '(unset)'}[/dim]")
+            console.print(f"[dim]Output: {output_dir}[/dim]")
 
-        # Add monitoring OTLP endpoint if available
+            mdm_config = build_gateway_mdm_config(
+                gateway_config,
+                extra_keys=profile.cowork_3p_extra_keys or None,
+            )
+        else:
+            # Determine Bedrock region
+            bedrock_region = get_source_region_for_profile(profile)
+
+            # Derive model aliases
+            models_option = self.option("models")
+            if models_option:
+                model_aliases = [m.strip() for m in models_option.split(",")]
+            else:
+                model_aliases = derive_model_aliases()
+
+            console.print(f"[dim]Bedrock region: {bedrock_region}[/dim]")
+            console.print(f"[dim]Models: {', '.join(model_aliases)}[/dim]")
+            console.print(f"[dim]Output: {output_dir}[/dim]")
+
+            # Build the MDM configuration using shared utility
+            mdm_config = build_mdm_config(
+                bedrock_region=bedrock_region,
+                model_aliases=model_aliases,
+                profile_name=profile_name,
+                extra_keys=profile.cowork_3p_extra_keys or None,
+                credential_mode=getattr(profile, "cowork_credential_mode", "helper"),
+                credential_helper_ttl_sec=getattr(profile, "cowork_credential_helper_ttl_sec", 3500),
+            )
+
+        # Add monitoring OTLP endpoint if available (both providers)
         add_monitoring_config(mdm_config, profile, console)
 
-        # Add the AgentCore web search gateway as a managed MCP server (if enabled)
+        # Add the AgentCore web search gateway as a managed MCP server (if enabled).
+        # Gates on profile.web_search_enabled, so this no-ops unless the ccwb
+        # web-search stack is deployed — independent of the inference provider.
         add_websearch_mcp_config(mdm_config, profile, console)
 
         # Generate requested formats

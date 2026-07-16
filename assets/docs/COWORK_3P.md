@@ -56,21 +56,72 @@ If you've deployed this solution, the `ccwb cowork generate` command auto-genera
 
 ```bash
 # Generate all formats (JSON, macOS .mobileconfig, Windows .reg)
-poetry run ccwb cowork generate
+uv run ccwb cowork generate
 
 # Generate only macOS profile
-poetry run ccwb cowork generate --format mobileconfig
+uv run ccwb cowork generate --format mobileconfig
 
 # Custom model list
-poetry run ccwb cowork generate --models opus,sonnet,haiku
+uv run ccwb cowork generate --models opus,sonnet,haiku
 
 # Specific deployment profile
-poetry run ccwb cowork generate --profile Production
+uv run ccwb cowork generate --profile Production
 ```
 
 Generated files are saved to `dist/cowork-3p/` by default. See [CLI Reference](CLI_REFERENCE.md#cowork-generate---generate-mdm-configuration) for all options.
 
 CoWork 3P configs are also auto-generated alongside distribution packages during `ccwb package` when enabled via `ccwb init`.
+
+#### Gateway provider (custom OIDC-fronted gateway)
+
+Besides Amazon Bedrock, `ccwb cowork generate` can produce configs for a custom
+inference gateway (e.g. LiteLLM) fronted by an OIDC IdP. Select it during
+`ccwb init` under **Claude Desktop inference provider → Custom gateway**, or set
+`cowork_inference_provider: "gateway"` in your profile JSON. The generator then
+emits `inferenceProvider=gateway` for **both** platforms — macOS `.mobileconfig`
+and Windows `.reg`/`.ps1`/ADMX — from the single `gateway.*` profile section:
+
+```json
+{
+  "cowork_3p": { "inference_provider": "gateway" },
+  "gateway": {
+    "base_url": "https://litellm.example.com/",
+    "oidc_issuer": "https://cognito-idp.eu-central-1.amazonaws.com/eu-central-1_XXXX",
+    "oidc_client_id": "your-app-client-id",
+    "oidc_scopes": "openid profile email",
+    "oidc_redirect_port": 53280,
+    "oidc_bearer_token_type": "id_token",
+    "custom_headers": { "X-Github-Repo": "claude-3p" },
+    "models": [
+      { "name": "claude-opus-4-8", "labelOverride": "Claude Opus 4.8", "supports1m": true }
+    ],
+    "managed_mcp_servers": [
+      { "name": "Github", "transport": "http", "url": "https://gw.example.com/mcp" }
+    ],
+    "banner": { "enabled": true, "text": "Claude", "backgroundColor": "#000000", "textColor": "#FFFFFF" }
+  }
+}
+```
+
+The wizard prompts for the URL, OIDC block, and banner. Structured lists —
+`models`, `custom_headers`, `managed_mcp_servers` — are edited directly in the
+profile JSON (too fiddly for prompts) and are preserved across `ccwb init`
+re-runs. Gateway MDM keys:
+
+| Key | Source (`gateway.*`) | Notes |
+|-----|----------------------|-------|
+| `inferenceProvider` | (fixed `gateway`) | Activates gateway mode |
+| `inferenceGatewayBaseUrl` | `base_url` | Gateway root URL |
+| `inferenceGatewayOidc` | `oidc_*` fields | JSON: `{issuer, clientId, scopes, redirectPort?, bearerTokenType}` (`redirectPort` omitted when unset) |
+| `inferenceCredentialKind` | `credential_kind` | Default `interactive` |
+| `inferenceCustomHeaders` | `custom_headers` | JSON object of extra request headers |
+| `inferenceModels` | `models` | Rich entries with `labelOverride` / `supports1m` passed through verbatim |
+| `managedMcpServers` | `managed_mcp_servers` | Merged with any `ccwb`-injected web-search server |
+| `banner` | `banner` | Org banner `{enabled,text,backgroundColor,textColor}` |
+| `disableDeploymentModeChooser` | `disable_deployment_mode_chooser` | Emitted only when `true` |
+
+Telemetry toggles and any other raw MDM key can be added via
+`cowork_3p.extra_keys` (merged last).
 
 ### Option 2: Configure via Setup UI
 

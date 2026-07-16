@@ -2502,7 +2502,7 @@ class MultiProviderAuth:
                 self._debug_print(f"- Callback URL was not accessible on localhost:{self.redirect_port}")
             elif "cognito_user_pool_id is required" in error_msg:
                 print("\nConfiguration error: Missing Cognito User Pool ID", file=sys.stderr)
-                print("Please run 'poetry run ccwb init' to reconfigure.", file=sys.stderr)
+                print("Please run 'uv run ccwb init' to reconfigure.", file=sys.stderr)
 
             return 1
 

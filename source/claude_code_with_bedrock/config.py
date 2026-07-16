@@ -179,6 +179,27 @@ class Profile:
     websearch_domain_denylist: list[str] = field(default_factory=list)  # Optional domains to exclude from results
     websearch_headers_helper_path: str = ""  # Absolute path override for the Cowork headersHelper (default: ~/claude-code-with-bedrock/websearch-headers)
 
+    # Claude Desktop inference provider for CoWork 3P MDM generation.
+    # "bedrock" (default) — direct Amazon Bedrock with STS credentials.
+    # "gateway" — a custom OpenAI/Anthropic-compatible gateway (e.g. LiteLLM)
+    # fronted by an OIDC IdP. Gateway mode uses the gateway_* fields below and
+    # emits inferenceProvider=gateway MDM keys instead of the Bedrock key set.
+    cowork_inference_provider: str = "bedrock"
+    # Gateway mode config (used when cowork_inference_provider == "gateway").
+    # All optional with defaults so existing (bedrock) profiles load unchanged.
+    gateway_base_url: str = ""  # inferenceGatewayBaseUrl (e.g. https://litellm.example.com/)
+    gateway_credential_kind: str = "interactive"  # inferenceCredentialKind
+    gateway_oidc_issuer: str = ""  # inferenceGatewayOidc.issuer
+    gateway_oidc_client_id: str = ""  # inferenceGatewayOidc.clientId
+    gateway_oidc_scopes: str = "openid profile email"  # inferenceGatewayOidc.scopes
+    gateway_oidc_redirect_port: int | None = None  # inferenceGatewayOidc.redirectPort (omitted when None)
+    gateway_oidc_bearer_token_type: str = "id_token"  # inferenceGatewayOidc.bearerTokenType
+    gateway_custom_headers: dict[str, str] = field(default_factory=dict)  # inferenceCustomHeaders (JSON-encoded)
+    gateway_models: list[dict] = field(default_factory=list)  # inferenceModels (rich: name/labelOverride/supports1m)
+    gateway_managed_mcp_servers: list[dict] = field(default_factory=list)  # managedMcpServers (merged with websearch)
+    gateway_banner: dict = field(default_factory=dict)  # banner {enabled,text,backgroundColor,textColor}
+    gateway_disable_deployment_mode_chooser: bool = False  # disableDeploymentModeChooser
+
     # Legacy field support
     @property
     def okta_domain(self) -> str:

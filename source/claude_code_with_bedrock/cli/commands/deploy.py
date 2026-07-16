@@ -391,11 +391,11 @@ class DeployCommand(Command):
 
         if not profile:
             if profile_name:
-                console.print(f"[red]Profile '{profile_name}' not found. Run 'poetry run ccwb init' first.[/red]")
+                console.print(f"[red]Profile '{profile_name}' not found. Run 'uv run ccwb init' first.[/red]")
             else:
                 console.print(
-                    "[red]No active profile set. Run 'poetry run ccwb init' or "
-                    "'poetry run ccwb context use <profile>' first.[/red]"
+                    "[red]No active profile set. Run 'uv run ccwb init' or "
+                    "'uv run ccwb context use <profile>' first.[/red]"
                 )
             return 1
 
@@ -412,7 +412,7 @@ class DeployCommand(Command):
             if stack_arg == "auth":
                 if profile.effective_auth_type == "none":
                     console.print("[yellow]Authentication stack is disabled for 'none' auth type.[/yellow]")
-                    console.print("Enable authentication by running: [cyan]poetry run ccwb init[/cyan]")
+                    console.print("Enable authentication by running: [cyan]uv run ccwb init[/cyan]")
                     return 1
                 stacks_to_deploy.append(("auth", "Authentication Stack (Cognito + IAM)"))
             elif stack_arg == "networking":
@@ -485,7 +485,7 @@ class DeployCommand(Command):
                     stacks_to_deploy.append(("distribution", "Distribution infrastructure (S3 + IAM)"))
                 else:
                     console.print("[yellow]Distribution features not enabled in profile.[/yellow]")
-                    console.print("Run 'poetry run ccwb init' and enable distribution features.")
+                    console.print("Run 'uv run ccwb init' and enable distribution features.")
                     return 1
             elif stack_arg == "codebuild":
                 if profile.enable_codebuild:
@@ -507,7 +507,7 @@ class DeployCommand(Command):
             elif stack_arg == "websearch":
                 if not getattr(profile, "web_search_enabled", False):
                     console.print("[yellow]Web search is not enabled in your configuration.[/yellow]")
-                    console.print("Run 'poetry run ccwb init' and enable web search.")
+                    console.print("Run 'uv run ccwb init' and enable web search.")
                     return 1
                 ok, msg = websearch_preflight(profile)
                 if not ok:

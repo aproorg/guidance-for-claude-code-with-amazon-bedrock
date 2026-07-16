@@ -70,11 +70,11 @@ class DestroyCommand(Command):
 
         if not profile:
             if profile_name:
-                console.print(f"[red]Profile '{profile_name}' not found. Run 'poetry run ccwb init' first.[/red]")
+                console.print(f"[red]Profile '{profile_name}' not found. Run 'uv run ccwb init' first.[/red]")
             else:
                 console.print(
-                    "[red]No active profile set. Run 'poetry run ccwb init' or "
-                    "'poetry run ccwb context use <profile>' first.[/red]"
+                    "[red]No active profile set. Run 'uv run ccwb init' or "
+                    "'uv run ccwb context use <profile>' first.[/red]"
                 )
             return 1
 

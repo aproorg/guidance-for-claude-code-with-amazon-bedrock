@@ -109,7 +109,7 @@ class InitCommand(Command):
             return self._handle_with_progress(console, progress)
         except KeyboardInterrupt:
             console.print("\n\n[yellow]Setup interrupted. Your progress has been saved.[/yellow]")
-            console.print("Run [bold cyan]poetry run ccwb init[/bold cyan] to resume where you left off.")
+            console.print("Run [bold cyan]uv run ccwb init[/bold cyan] to resume where you left off.")
             return 1
         except Exception as e:
             console.print(f"\n[red]Error: {e}[/red]")
@@ -138,9 +138,9 @@ class InitCommand(Command):
             self._save_configuration(config, profile_name)
             console.print(f"\n[green]✓ Profile '{profile_name}' updated successfully![/green]")
             console.print("\nNext steps:")
-            console.print("• Deploy infrastructure: [cyan]poetry run ccwb deploy[/cyan]")
-            console.print("• Create package: [cyan]poetry run ccwb package[/cyan]")
-            console.print("• Test authentication: [cyan]poetry run ccwb test[/cyan]")
+            console.print("• Deploy infrastructure: [cyan]uv run ccwb deploy[/cyan]")
+            console.print("• Create package: [cyan]uv run ccwb package[/cyan]")
+            console.print("• Test authentication: [cyan]uv run ccwb test[/cyan]")
             return 0
 
         # Otherwise, show the configuration summary and ask what to do
@@ -179,9 +179,9 @@ class InitCommand(Command):
                 self._save_configuration(config, profile_name)
                 console.print(f"\n[green]✓ Profile '{profile_name}' updated successfully![/green]")
                 console.print("\nNext steps:")
-                console.print("• Deploy infrastructure: [cyan]poetry run ccwb deploy[/cyan]")
-                console.print("• Create package: [cyan]poetry run ccwb package[/cyan]")
-                console.print("• Test authentication: [cyan]poetry run ccwb test[/cyan]")
+                console.print("• Deploy infrastructure: [cyan]uv run ccwb deploy[/cyan]")
+                console.print("• Create package: [cyan]uv run ccwb package[/cyan]")
+                console.print("• Test authentication: [cyan]uv run ccwb test[/cyan]")
                 return 0
             elif action == "Start fresh":
                 confirm = questionary.confirm(
@@ -238,10 +238,10 @@ class InitCommand(Command):
             f"[bold green]✓ Profile '{profile_name}' created successfully![/bold green]\n\n"
             "Your configuration has been saved.\n\n"
             "Next steps:\n"
-            "1. Deploy infrastructure: [cyan]poetry run ccwb deploy[/cyan]\n"
-            "2. Create package: [cyan]poetry run ccwb package[/cyan]\n"
-            "3. Test authentication: [cyan]poetry run ccwb test[/cyan]\n"
-            f"4. View profile: [cyan]poetry run ccwb context show {profile_name}[/cyan]",
+            "1. Deploy infrastructure: [cyan]uv run ccwb deploy[/cyan]\n"
+            "2. Create package: [cyan]uv run ccwb package[/cyan]\n"
+            "3. Test authentication: [cyan]uv run ccwb test[/cyan]\n"
+            f"4. View profile: [cyan]uv run ccwb context show {profile_name}[/cyan]",
             border_style="green",
             padding=(1, 2),
         )
@@ -1528,6 +1528,85 @@ class InitCommand(Command):
                 console.print("[dim]See: assets/docs/COWORK_3P.md → Custom MDM Keys[/dim]")
             config["cowork_3p"]["extra_keys"] = existing_extra
 
+            # Inference provider: Bedrock (default) or a custom OIDC-fronted gateway
+            # (e.g. LiteLLM). Gateway mode emits inferenceProvider=gateway MDM keys.
+            saved_provider = config.get("cowork_3p", {}).get("inference_provider", "bedrock")
+            inference_provider = questionary.select(
+                "Claude Desktop inference provider:",
+                choices=[
+                    questionary.Choice("Amazon Bedrock (default)", value="bedrock"),
+                    questionary.Choice("Custom gateway (OIDC-fronted, e.g. LiteLLM)", value="gateway"),
+                ],
+                default=saved_provider,
+            ).ask()
+            config["cowork_3p"]["inference_provider"] = inference_provider or "bedrock"
+
+            if inference_provider == "gateway":
+                gw = config.get("gateway", {})
+                console.print("\n[bold]Custom Gateway Configuration[/bold]")
+                gw["base_url"] = questionary.text(
+                    "Gateway base URL (inferenceGatewayBaseUrl):",
+                    default=gw.get("base_url", ""),
+                ).ask() or gw.get("base_url", "")
+                gw["oidc_issuer"] = questionary.text(
+                    "OIDC issuer URL:",
+                    default=gw.get("oidc_issuer", ""),
+                ).ask() or gw.get("oidc_issuer", "")
+                gw["oidc_client_id"] = questionary.text(
+                    "OIDC client ID:",
+                    default=gw.get("oidc_client_id", ""),
+                ).ask() or gw.get("oidc_client_id", "")
+                gw["oidc_scopes"] = questionary.text(
+                    "OIDC scopes (space-separated):",
+                    default=gw.get("oidc_scopes", "openid profile email"),
+                ).ask() or gw.get("oidc_scopes", "openid profile email")
+                port_str = questionary.text(
+                    "OIDC redirect port (blank = client default):",
+                    default=str(gw.get("oidc_redirect_port") or ""),
+                ).ask()
+                # Empty -> None (client picks an ephemeral port); non-numeric -> keep prior.
+                if port_str and port_str.strip().isdigit():
+                    gw["oidc_redirect_port"] = int(port_str.strip())
+                else:
+                    gw["oidc_redirect_port"] = gw.get("oidc_redirect_port")
+                gw["oidc_bearer_token_type"] = questionary.select(
+                    "OIDC bearer token type:",
+                    choices=["id_token", "access_token"],
+                    default=gw.get("oidc_bearer_token_type", "id_token"),
+                ).ask() or gw.get("oidc_bearer_token_type", "id_token")
+
+                # Banner (optional org label shown in Claude Desktop).
+                if questionary.confirm(
+                    "Configure an org banner?",
+                    default=bool(gw.get("banner", {}).get("enabled")),
+                ).ask():
+                    banner = gw.get("banner", {}) or {}
+                    banner["enabled"] = True
+                    banner["text"] = questionary.text(
+                        "Banner text:", default=banner.get("text", "")
+                    ).ask() or banner.get("text", "")
+                    banner["backgroundColor"] = questionary.text(
+                        "Banner background color (hex):", default=banner.get("backgroundColor", "#000000")
+                    ).ask() or banner.get("backgroundColor", "#000000")
+                    banner["textColor"] = questionary.text(
+                        "Banner text color (hex):", default=banner.get("textColor", "#FFFFFF")
+                    ).ask() or banner.get("textColor", "#FFFFFF")
+                    gw["banner"] = banner
+
+                # models, custom_headers, managed_mcp_servers are structured JSON —
+                # too fiddly for prompts. Advise editing profile JSON directly, and
+                # preserve any values already present (round-trip safe).
+                gw.setdefault("models", gw.get("models", []))
+                gw.setdefault("custom_headers", gw.get("custom_headers", {}))
+                gw.setdefault("managed_mcp_servers", gw.get("managed_mcp_servers", []))
+                console.print(
+                    "[dim]Models, custom headers, and managed MCP servers are edited directly in "
+                    "your profile JSON (gateway.models / gateway.custom_headers / "
+                    "gateway.managed_mcp_servers). See assets/docs/COWORK_3P.md → Gateway provider.[/dim]"
+                )
+                config["gateway"] = gw
+                console.print("[green]✓[/green] Gateway inference provider configured")
+
             # Generate Claude Desktop service token for ALB auth bypass (central mode only).
             # Claude Desktop can't do OIDC, so this static token in X-Cowork-Token header
             # bypasses JWT validation on the ALB listener.
@@ -2555,8 +2634,8 @@ class InitCommand(Command):
         success_panel = Panel.fit(
             "[bold green]✓ Setup complete![/bold green]\n\n"
             "Next steps:\n"
-            "1. Create package: [cyan]poetry run ccwb package[/cyan]\n"
-            "2. Test authentication: [cyan]poetry run ccwb test[/cyan]\n"
+            "1. Create package: [cyan]uv run ccwb package[/cyan]\n"
+            "2. Test authentication: [cyan]uv run ccwb test[/cyan]\n"
             "3. Distribute to users (see dist/ folder)",
             border_style="green",
             padding=(1, 2),
@@ -2680,6 +2759,23 @@ class InitCommand(Command):
             "cowork_chat_tab_enabled": config_data.get("cowork_3p", {}).get("chat_tab_enabled", True),
             "cowork_chat_advanced_file_analysis": config_data.get("cowork_3p", {}).get(
                 "chat_advanced_file_analysis", True
+            ),
+            # Claude Desktop inference provider + gateway config (round-trip via
+            # the "gateway" section — mirrored in _check_existing_deployment).
+            "cowork_inference_provider": config_data.get("cowork_3p", {}).get("inference_provider", "bedrock"),
+            "gateway_base_url": config_data.get("gateway", {}).get("base_url", ""),
+            "gateway_credential_kind": config_data.get("gateway", {}).get("credential_kind", "interactive"),
+            "gateway_oidc_issuer": config_data.get("gateway", {}).get("oidc_issuer", ""),
+            "gateway_oidc_client_id": config_data.get("gateway", {}).get("oidc_client_id", ""),
+            "gateway_oidc_scopes": config_data.get("gateway", {}).get("oidc_scopes", "openid profile email"),
+            "gateway_oidc_redirect_port": config_data.get("gateway", {}).get("oidc_redirect_port"),
+            "gateway_oidc_bearer_token_type": config_data.get("gateway", {}).get("oidc_bearer_token_type", "id_token"),
+            "gateway_custom_headers": config_data.get("gateway", {}).get("custom_headers", {}),
+            "gateway_models": config_data.get("gateway", {}).get("models", []),
+            "gateway_managed_mcp_servers": config_data.get("gateway", {}).get("managed_mcp_servers", []),
+            "gateway_banner": config_data.get("gateway", {}).get("banner", {}),
+            "gateway_disable_deployment_mode_chooser": config_data.get("gateway", {}).get(
+                "disable_deployment_mode_chooser", False
             ),
             "settings_target": "managed"
             if (self._io and self.option("managed"))
@@ -3056,7 +3152,39 @@ class InitCommand(Command):
                 cowork_3p_config["chat_tab_enabled"] = True
             if profile.cowork_chat_advanced_file_analysis:
                 cowork_3p_config["chat_advanced_file_analysis"] = True
+            cowork_3p_config["inference_provider"] = getattr(profile, "cowork_inference_provider", "bedrock")
             existing_config["cowork_3p"] = cowork_3p_config
+
+            # Add gateway configuration (round-trips the wizard_fields "gateway"
+            # section — mirrors _save_configuration). Only emit non-default values
+            # so bedrock profiles don't grow an empty gateway block.
+            gateway_config: dict = {}
+            if getattr(profile, "gateway_base_url", ""):
+                gateway_config["base_url"] = profile.gateway_base_url
+            if getattr(profile, "gateway_credential_kind", "interactive") != "interactive":
+                gateway_config["credential_kind"] = profile.gateway_credential_kind
+            if getattr(profile, "gateway_oidc_issuer", ""):
+                gateway_config["oidc_issuer"] = profile.gateway_oidc_issuer
+            if getattr(profile, "gateway_oidc_client_id", ""):
+                gateway_config["oidc_client_id"] = profile.gateway_oidc_client_id
+            if getattr(profile, "gateway_oidc_scopes", "openid profile email") != "openid profile email":
+                gateway_config["oidc_scopes"] = profile.gateway_oidc_scopes
+            if getattr(profile, "gateway_oidc_redirect_port", None) is not None:
+                gateway_config["oidc_redirect_port"] = profile.gateway_oidc_redirect_port
+            if getattr(profile, "gateway_oidc_bearer_token_type", "id_token") != "id_token":
+                gateway_config["oidc_bearer_token_type"] = profile.gateway_oidc_bearer_token_type
+            if getattr(profile, "gateway_custom_headers", {}):
+                gateway_config["custom_headers"] = profile.gateway_custom_headers
+            if getattr(profile, "gateway_models", []):
+                gateway_config["models"] = profile.gateway_models
+            if getattr(profile, "gateway_managed_mcp_servers", []):
+                gateway_config["managed_mcp_servers"] = profile.gateway_managed_mcp_servers
+            if getattr(profile, "gateway_banner", {}):
+                gateway_config["banner"] = profile.gateway_banner
+            if getattr(profile, "gateway_disable_deployment_mode_chooser", False):
+                gateway_config["disable_deployment_mode_chooser"] = True
+            if gateway_config:
+                existing_config["gateway"] = gateway_config
 
             # Add CoWork dynamic config mode
             if profile.cowork_config_delivery and profile.cowork_config_delivery != "static":
@@ -3534,6 +3662,6 @@ class InitCommand(Command):
             config.set_active_profile(profile_name)
             console.print(f"\n[green]✓ Switched to profile:[/green] {profile_name}")
             console.print("\nNext steps:")
-            console.print("• Deploy infrastructure: [cyan]poetry run ccwb deploy[/cyan]")
-            console.print("• View profile details: [cyan]poetry run ccwb context show[/cyan]")
+            console.print("• Deploy infrastructure: [cyan]uv run ccwb deploy[/cyan]")
+            console.print("• View profile details: [cyan]uv run ccwb context show[/cyan]")
             return (None, False, "switch")
