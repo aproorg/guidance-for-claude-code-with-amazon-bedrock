@@ -4,10 +4,11 @@
 
 ```bash
 cd source
-ruff check .                    # Lint (must pass before push)
-ruff format .                   # Format (must pass before push)
-poetry run pytest tests/ -q     # Run all tests
-poetry run pytest tests/cli/ -q # Run only CLI tests
+uv sync                         # Install deps into .venv (first time / after lock changes)
+uv run ruff check .             # Lint (must pass before push)
+uv run ruff format .            # Format (must pass before push)
+uv run pytest tests/ -q         # Run all tests
+uv run pytest tests/cli/ -q     # Run only CLI tests
 ```
 
 ## Key Rules

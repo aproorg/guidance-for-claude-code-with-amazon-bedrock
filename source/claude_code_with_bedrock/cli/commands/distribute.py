@@ -325,7 +325,7 @@ class DistributeCommand(Command):
             console.print("Please delete the dist/ directory and run the package command again:")
             console.print()
             console.print("  [cyan]rm -rf dist/[/cyan]")
-            console.print("  [cyan]poetry run ccwb package --profile <profile-name>[/cyan]")
+            console.print("  [cyan]uv run ccwb package --profile <profile-name>[/cyan]")
             console.print()
             return 1
 
@@ -335,7 +335,7 @@ class DistributeCommand(Command):
 
         if not builds or all(len(b) == 0 for b in builds.values()):
             console.print("[red]No packaged distributions found.[/red]")
-            console.print("Run 'poetry run ccwb package' first to build packages.")
+            console.print("Run 'uv run ccwb package' first to build packages.")
             return 1
 
         # Determine which build to use
@@ -400,11 +400,11 @@ class DistributeCommand(Command):
 
         if not profile:
             if profile_name:
-                console.print(f"[red]Profile '{profile_name}' not found. Run 'poetry run ccwb init' first.[/red]")
+                console.print(f"[red]Profile '{profile_name}' not found. Run 'uv run ccwb init' first.[/red]")
             else:
                 console.print(
-                    "[red]No active profile set. Run 'poetry run ccwb init' or "
-                    "'poetry run ccwb context use <profile>' first.[/red]"
+                    "[red]No active profile set. Run 'uv run ccwb init' or "
+                    "'uv run ccwb context use <profile>' first.[/red]"
                 )
             return 1
 
@@ -416,12 +416,12 @@ class DistributeCommand(Command):
                 if not dist_outputs:
                     console.print("[red]Distribution stack not deployed.[/red]")
                     console.print("Deploy the distribution stack first:")
-                    console.print("  poetry run ccwb deploy distribution")
+                    console.print("  uv run ccwb deploy distribution")
                     return 1
             except Exception:
                 console.print("[red]Distribution stack not deployed.[/red]")
                 console.print("Deploy the distribution stack first:")
-                console.print("  poetry run ccwb deploy distribution")
+                console.print("  uv run ccwb deploy distribution")
                 return 1
         else:
             # Distribution not enabled - show info message
@@ -463,7 +463,7 @@ class DistributeCommand(Command):
 
             if expires < now:
                 console.print("[red]Latest distribution URL has expired.[/red]")
-                console.print("Generate a new one with: poetry run ccwb distribute")
+                console.print("Generate a new one with: uv run ccwb distribute")
                 return 1
 
             # Display information
@@ -507,7 +507,7 @@ class DistributeCommand(Command):
         except ClientError as e:
             if e.response["Error"]["Code"] == "ParameterNotFound":
                 console.print("[yellow]No distribution URL found.[/yellow]")
-                console.print("Create one with: poetry run ccwb distribute")
+                console.print("Create one with: uv run ccwb distribute")
             else:
                 console.print(f"[red]Error retrieving URL: {e}[/red]")
             return 1
@@ -521,7 +521,7 @@ class DistributeCommand(Command):
         # Validate package directory
         if not package_path.exists():
             console.print(f"[red]Package directory not found: {package_path}[/red]")
-            console.print("Run 'poetry run ccwb package' first to build packages.")
+            console.print("Run 'uv run ccwb package' first to build packages.")
             return 1
 
         # Get S3 bucket from distribution stack outputs
@@ -535,7 +535,7 @@ class DistributeCommand(Command):
                 return 1
         except Exception as e:
             console.print(f"[red]Error getting distribution stack outputs: {e}[/red]")
-            console.print("Deploy the distribution stack first: poetry run ccwb deploy distribution")
+            console.print("Deploy the distribution stack first: uv run ccwb deploy distribution")
             return 1
 
         # Check for Windows binaries and auto-download if needed
@@ -649,7 +649,7 @@ class DistributeCommand(Command):
 
         if not available_platforms:
             console.print("[red]No platform packages found![/red]")
-            console.print("Run: [cyan]poetry run ccwb package[/cyan] first")
+            console.print("Run: [cyan]uv run ccwb package[/cyan] first")
             return 1
 
         # Create all-platforms package (includes everything)
@@ -782,7 +782,7 @@ class DistributeCommand(Command):
         # Validate package directory
         if not package_path.exists():
             console.print(f"[red]Package directory not found: {package_path}[/red]")
-            console.print("Run 'poetry run ccwb package' first to build packages.")
+            console.print("Run 'uv run ccwb package' first to build packages.")
             return 1
 
         # Check what's in the package directory
@@ -954,7 +954,7 @@ class DistributeCommand(Command):
         # Warn if missing critical platforms
         if not found_platforms:
             console.print("\n[red]No platform executables found![/red]")
-            console.print("Run: [cyan]poetry run ccwb package --target-platform all[/cyan]")
+            console.print("Run: [cyan]uv run ccwb package --target-platform all[/cyan]")
             return 1
 
         if "windows" not in found_platforms:
@@ -1019,7 +1019,7 @@ class DistributeCommand(Command):
                         return 1
                 except Exception as e:
                     console.print(f"[red]Error getting distribution stack outputs: {e}[/red]")
-                    console.print("Deploy the distribution stack first: poetry run ccwb deploy distribution")
+                    console.print("Deploy the distribution stack first: uv run ccwb deploy distribution")
                     return 1
 
                 # Upload to S3 with progress tracking
@@ -1229,9 +1229,9 @@ class DistributeCommand(Command):
             console.print("   .\\install.bat  (Windows)")
 
             console.print("\n[dim]To enable distribution features:[/dim]")
-            console.print("  1. Run: poetry run ccwb init")
+            console.print("  1. Run: uv run ccwb init")
             console.print("  2. Enable distribution when prompted")
-            console.print("  3. Run: poetry run ccwb deploy distribution")
+            console.print("  3. Run: uv run ccwb deploy distribution")
 
         return 0
 

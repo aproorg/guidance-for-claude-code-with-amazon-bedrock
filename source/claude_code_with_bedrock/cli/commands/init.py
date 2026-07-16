@@ -109,7 +109,7 @@ class InitCommand(Command):
             return self._handle_with_progress(console, progress)
         except KeyboardInterrupt:
             console.print("\n\n[yellow]Setup interrupted. Your progress has been saved.[/yellow]")
-            console.print("Run [bold cyan]poetry run ccwb init[/bold cyan] to resume where you left off.")
+            console.print("Run [bold cyan]uv run ccwb init[/bold cyan] to resume where you left off.")
             return 1
         except Exception as e:
             console.print(f"\n[red]Error: {e}[/red]")
@@ -138,9 +138,9 @@ class InitCommand(Command):
             self._save_configuration(config, profile_name)
             console.print(f"\n[green]✓ Profile '{profile_name}' updated successfully![/green]")
             console.print("\nNext steps:")
-            console.print("• Deploy infrastructure: [cyan]poetry run ccwb deploy[/cyan]")
-            console.print("• Create package: [cyan]poetry run ccwb package[/cyan]")
-            console.print("• Test authentication: [cyan]poetry run ccwb test[/cyan]")
+            console.print("• Deploy infrastructure: [cyan]uv run ccwb deploy[/cyan]")
+            console.print("• Create package: [cyan]uv run ccwb package[/cyan]")
+            console.print("• Test authentication: [cyan]uv run ccwb test[/cyan]")
             return 0
 
         # Otherwise, show the configuration summary and ask what to do
@@ -179,9 +179,9 @@ class InitCommand(Command):
                 self._save_configuration(config, profile_name)
                 console.print(f"\n[green]✓ Profile '{profile_name}' updated successfully![/green]")
                 console.print("\nNext steps:")
-                console.print("• Deploy infrastructure: [cyan]poetry run ccwb deploy[/cyan]")
-                console.print("• Create package: [cyan]poetry run ccwb package[/cyan]")
-                console.print("• Test authentication: [cyan]poetry run ccwb test[/cyan]")
+                console.print("• Deploy infrastructure: [cyan]uv run ccwb deploy[/cyan]")
+                console.print("• Create package: [cyan]uv run ccwb package[/cyan]")
+                console.print("• Test authentication: [cyan]uv run ccwb test[/cyan]")
                 return 0
             elif action == "Start fresh":
                 confirm = questionary.confirm(
@@ -238,10 +238,10 @@ class InitCommand(Command):
             f"[bold green]✓ Profile '{profile_name}' created successfully![/bold green]\n\n"
             "Your configuration has been saved.\n\n"
             "Next steps:\n"
-            "1. Deploy infrastructure: [cyan]poetry run ccwb deploy[/cyan]\n"
-            "2. Create package: [cyan]poetry run ccwb package[/cyan]\n"
-            "3. Test authentication: [cyan]poetry run ccwb test[/cyan]\n"
-            f"4. View profile: [cyan]poetry run ccwb context show {profile_name}[/cyan]",
+            "1. Deploy infrastructure: [cyan]uv run ccwb deploy[/cyan]\n"
+            "2. Create package: [cyan]uv run ccwb package[/cyan]\n"
+            "3. Test authentication: [cyan]uv run ccwb test[/cyan]\n"
+            f"4. View profile: [cyan]uv run ccwb context show {profile_name}[/cyan]",
             border_style="green",
             padding=(1, 2),
         )
@@ -2555,8 +2555,8 @@ class InitCommand(Command):
         success_panel = Panel.fit(
             "[bold green]✓ Setup complete![/bold green]\n\n"
             "Next steps:\n"
-            "1. Create package: [cyan]poetry run ccwb package[/cyan]\n"
-            "2. Test authentication: [cyan]poetry run ccwb test[/cyan]\n"
+            "1. Create package: [cyan]uv run ccwb package[/cyan]\n"
+            "2. Test authentication: [cyan]uv run ccwb test[/cyan]\n"
             "3. Distribute to users (see dist/ folder)",
             border_style="green",
             padding=(1, 2),
@@ -3534,6 +3534,6 @@ class InitCommand(Command):
             config.set_active_profile(profile_name)
             console.print(f"\n[green]✓ Switched to profile:[/green] {profile_name}")
             console.print("\nNext steps:")
-            console.print("• Deploy infrastructure: [cyan]poetry run ccwb deploy[/cyan]")
-            console.print("• View profile details: [cyan]poetry run ccwb context show[/cyan]")
+            console.print("• Deploy infrastructure: [cyan]uv run ccwb deploy[/cyan]")
+            console.print("• View profile details: [cyan]uv run ccwb context show[/cyan]")
             return (None, False, "switch")

@@ -97,7 +97,7 @@ class PackageCbCommand(Command):
             profile_name = self.option("profile") or config.active_profile or "ClaudeCode"
             profile = config.get_profile(profile_name)
             if not profile:
-                console.print("[red]No deployment found. Run 'poetry run ccwb init' first.[/red]")
+                console.print("[red]No deployment found. Run 'uv run ccwb init' first.[/red]")
                 return 1
             return pkg_cmd._regenerate_installers(profile, profile_name, console)
 
@@ -129,9 +129,9 @@ class PackageCbCommand(Command):
         if not getattr(profile, "enable_codebuild", False):
             console.print("[red]CodeBuild is not enabled for this profile.[/red]")
             console.print("To enable CodeBuild:")
-            console.print("  1. Run: poetry run ccwb init")
+            console.print("  1. Run: uv run ccwb init")
             console.print("  2. Answer 'Yes' when asked about Windows build support")
-            console.print("  3. Run: poetry run ccwb deploy codebuild")
+            console.print("  3. Run: uv run ccwb deploy codebuild")
             return 1
 
         # Prompt for co-authorship preference
@@ -167,7 +167,7 @@ class PackageCbCommand(Command):
             stack_outputs = get_stack_outputs(stack_name, get_codebuild_region(profile))
         except Exception:
             console.print(f"[red]CodeBuild stack not found: {stack_name}[/red]")
-            console.print("Run: poetry run ccwb deploy codebuild")
+            console.print("Run: uv run ccwb deploy codebuild")
             return 1
 
         bucket_name = stack_outputs.get("BuildBucket")
@@ -202,7 +202,7 @@ class PackageCbCommand(Command):
 
         if not selected_platforms:
             console.print("\n[yellow]All selected CodeBuild platforms have builds in progress.[/yellow]")
-            console.print("Check status: [cyan]poetry run ccwb builds[/cyan]")
+            console.print("Check status: [cyan]uv run ccwb builds[/cyan]")
 
         # Create timestamped output directory
         timestamp = datetime.now().strftime("%Y-%m-%d-%H%M%S")
@@ -373,12 +373,12 @@ class PackageCbCommand(Command):
         console.print()
         console.print("[bold]Next steps:[/bold]")
         if build_ids:
-            console.print("  1. Check progress:    [cyan]poetry run ccwb builds[/cyan]")
-            console.print("  2. Check completion:  [cyan]poetry run ccwb builds --status latest[/cyan]")
-            console.print("  3. Download binaries: [cyan]poetry run ccwb builds --status latest --download[/cyan]")
-            console.print("  4. Distribute:        [cyan]poetry run ccwb distribute[/cyan]")
+            console.print("  1. Check progress:    [cyan]uv run ccwb builds[/cyan]")
+            console.print("  2. Check completion:  [cyan]uv run ccwb builds --status latest[/cyan]")
+            console.print("  3. Download binaries: [cyan]uv run ccwb builds --status latest --download[/cyan]")
+            console.print("  4. Distribute:        [cyan]uv run ccwb distribute[/cyan]")
         else:
-            console.print("  1. Distribute:  [cyan]poetry run ccwb distribute[/cyan]")
+            console.print("  1. Distribute:  [cyan]uv run ccwb distribute[/cyan]")
             console.print(f"  2. Or send the package directory to users: [cyan]{output_dir}[/cyan]")
 
         if build_ids:

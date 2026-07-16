@@ -144,8 +144,8 @@ class BuildsCommand(Command):
                 console.print(f"\n[yellow]{plat}: Could not list builds — {e}[/yellow]")
 
         console.print()
-        console.print("[dim]Check latest build status:[/dim]  poetry run ccwb builds --status latest")
-        console.print("[dim]Download artifacts:[/dim]         poetry run ccwb builds --status latest --download")
+        console.print("[dim]Check latest build status:[/dim]  uv run ccwb builds --status latest")
+        console.print("[dim]Download artifacts:[/dim]         uv run ccwb builds --status latest --download")
         return 0
 
     def _check_all_builds(self, profile, profile_name: str, console: Console) -> int:
@@ -256,9 +256,9 @@ class BuildsCommand(Command):
         else:
             if succeeded and not self.option("download"):
                 console.print()
-                console.print("[dim]Download artifacts:[/dim]  poetry run ccwb builds --status latest --download")
+                console.print("[dim]Download artifacts:[/dim]  uv run ccwb builds --status latest --download")
             if in_progress:
-                console.print("[dim]Re-check status:[/dim]    poetry run ccwb builds --status latest")
+                console.print("[dim]Re-check status:[/dim]    uv run ccwb builds --status latest")
 
         return 0
 
@@ -357,7 +357,7 @@ class BuildsCommand(Command):
             return 1
 
         console.print()
-        console.print("[bold]Next step:[/bold]  poetry run ccwb distribute")
+        console.print("[bold]Next step:[/bold]  uv run ccwb distribute")
         return 0
 
     def _find_latest_package_directory(self) -> Path | None:
