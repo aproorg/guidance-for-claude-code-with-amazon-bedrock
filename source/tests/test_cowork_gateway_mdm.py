@@ -84,9 +84,10 @@ class TestBuildGatewayMdmConfig:
         assert json.loads(c["inferenceCustomHeaders"]) == {"X-Github-Repo": "claude-3p "}
         assert json.loads(c["banner"])["text"] == "Claude Apró"
 
-    def test_disable_deployment_mode_chooser_omitted_when_false(self):
+    def test_disable_deployment_mode_chooser_always_emitted(self):
+        # Emitted explicitly (true or false) to match a hand-crafted profile.
         c = build_gateway_mdm_config(_gateway_config())  # default False
-        assert "disableDeploymentModeChooser" not in c
+        assert c["disableDeploymentModeChooser"] is False
         gc = _gateway_config()
         gc["disable_deployment_mode_chooser"] = True
         assert build_gateway_mdm_config(gc)["disableDeploymentModeChooser"] is True

@@ -229,8 +229,9 @@ def build_gateway_mdm_config(gateway_config: dict, extra_keys: dict[str, str] | 
     if banner:
         config["banner"] = json.dumps(banner)
 
-    if gateway_config.get("disable_deployment_mode_chooser"):
-        config["disableDeploymentModeChooser"] = True
+    # Always emit (true or false) — the deployment-mode chooser is a deliberate
+    # admin choice; a hand-crafted profile writes it explicitly, so match that.
+    config["disableDeploymentModeChooser"] = bool(gateway_config.get("disable_deployment_mode_chooser", False))
 
     if extra_keys:
         config.update(extra_keys)
